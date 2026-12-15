@@ -162,14 +162,44 @@ class OfflineBriefs(OfflineTestCase):
         inline = 'Inline rules for review.'
         for template in ('reviewer', 'reviewer-prepass'):
             with self.subTest(template=template):
-                for provider in ('claude', 'codex'):
+                for provider in ('claude', 'codex', 'opencode'):
                     self.success(self.render(template, PROVIDER=provider))
+                    self.success(self.invoke('brief', 'check', self.output))
+                    self.success(self.render(template, PROVIDER=provider, INLINE_INSTRUCTIONS=inline))
                     self.success(self.invoke('brief', 'check', self.output))
                 for provider in ('agy', 'pi'):
                     self.refusal(self.render(template, PROVIDER=provider))
                     self.success(self.render(template, PROVIDER=provider, INLINE_INSTRUCTIONS=inline))
                     self.success(self.invoke('brief', 'check', self.output))
-                self.refusal(self.render(template, PROVIDER='custom-instance'))
+                result = self.render(template, PROVIDER='custom-instance')
+                self.refusal(result)
+                self.assertIn('invalid brief provider family', result[2])
+
+    def test_opencode_workers_and_continuations_need_no_inline_instructions(self):
+        inline = 'Inline rules for an OpenCode child.'
+        for changes in ({}, {'INLINE_INSTRUCTIONS': inline}):
+            with self.subTest(changes=changes):
+                self.success(self.render('worker', PROVIDER='opencode', **changes))
+                self.success(self.invoke('brief', 'check', self.output))
+                self.assertIn('Provider: opencode\n', self.output.read_text())
+                self.success(self.make_continuation(original_changes={'PROVIDER': 'opencode'},
+                                                    PROVIDER='opencode', **changes))
+                self.success(self.invoke('brief', 'check', self.output))
+                self.assertIn('Provider: opencode\n', self.output.read_text())
+        for provider in ('custom-instance', 'OpenCode', 'opencode-go'):
+            with self.subTest(unknown=provider):
+                for result in (self.render('worker', PROVIDER=provider),
+                               self.make_continuation(PROVIDER=provider)):
+                    self.refusal(result)
+                    self.assertIn('invalid brief provider family', result[2])
+        self.success(self.render('worker', PROVIDER='claude'))
+        text = self.output.read_text()
+        self.output.write_text(text.replace('Provider: claude', 'Provider: opencode'))
+        self.success(self.invoke('brief', 'check', self.output))
+        self.output.write_text(text.replace('Provider: claude', 'Provider: OpenCode'))
+        result = self.invoke('brief', 'check', self.output)
+        self.refusal(result)
+        self.assertIn('invalid brief provider family', result[2])
 
     def test_stage_values_and_tier_absence(self):
         for template in ('worker', 'reviewer', 'reviewer-prepass'):

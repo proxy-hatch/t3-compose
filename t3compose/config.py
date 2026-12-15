@@ -29,7 +29,7 @@ OPTIONAL_CRITERIA = MappingProxyType({"lane": ("DOCS",)})
 MATRIX_STAGES = ("1", "2", "3")
 HELPER_NAMES = ("verifier", "text")
 ROLE_BLOCK_ROLES = ("feature-lead", "worker", "reviewer", "verifier", "text")
-DRIVER_KINDS = ("claudeAgent", "codex", "antigravity", "pi")
+DRIVER_KINDS = ("claudeAgent", "codex", "antigravity", "opencode", "pi")
 MATRIX_CONFIG_KEYS = ("version", "manager", "matrix", "helpers", "providerPools", "roleBlocks",
                       "quota", "classification", "riskFacts", "escalation", "jev")
 

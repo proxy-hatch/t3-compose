@@ -49,18 +49,19 @@ such as “None assigned” where a required check or hold does not apply. Suppl
 repository guides, approved designs, dependencies and other necessary context
 in the relevant slots. The routing policy slot identifies private instructions
 supplied by the coordinator; source templates contain no personal policy.
-`PROVIDER` is the generic harness family `agy`, `pi`, `claude` or `codex`, never
-an account or provider-instance name. Real routing selection and account
-identifiers remain in private records. `MODEL` is a public model label; this
-command does not check the live catalog or infer provider family. The caller
-must supply the actual selected family.
+`PROVIDER` is the generic harness family `agy`, `pi`, `claude`, `codex` or
+`opencode`, never an account or provider-instance name. Real routing selection
+and account identifiers remain in private records. `MODEL` is a public model
+label; this command does not check the live catalog or infer provider family.
+The caller must supply the actual selected family.
 
 For agy and Pi Workers and Reviewers, `INLINE_INSTRUCTIONS` must be nonempty and
 carry all applicable rules and required outside content inline. An inaccessible
 path is not a substitute: agy's file tool cannot read outside its worktree.
 Content adequacy needs coordinator review; the checker enforces presence, not
-meaning. Any provider family may review; the routing records, not this command,
-decide who is eligible.
+meaning. `claude`, `codex` and `opencode` need no inline instructions. Any
+provider family may review; the routing records, not this command, decide who
+is eligible.
 
 External templates can use any named string slots and any layout. Plain
 external templates are rendered without imposing Worker, Reviewer or

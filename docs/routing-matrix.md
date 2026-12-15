@@ -70,11 +70,11 @@ The manager row: the Engineering manager's primary is Claude Opus 5.5 (medium)
 for project-management work; its quota fallback is GPT-6 Astra, medium for
 project management and high for the final GUI/OS verification gate. The owner
 starts manager threads. `t3c` records the manager and never selects it, and a
-manager selection never resolves to the Pi harness. When Opus refuses, the
-owner switches the manager thread to Astra with the harness's model control,
-which keeps the conversation and still delivers child completions; a new
-manager thread on Astra, resuming from the index, the global log and the
-records, is the alternative.
+manager selection never resolves to the Pi harness or to OpenCode. When Opus
+refuses, the owner switches the manager thread to Astra with the harness's
+model control, which keeps the conversation and still delivers child
+completions; a new manager thread on Astra, resuming from the index, the
+global log and the records, is the alternative.
 
 ## GLM budget
 
@@ -108,6 +108,11 @@ above holds the result.
   may place a Pi target in any matrix or helper position except the manager.
   Every metered use records `billing: per-token`, and a lead lists its GLM uses
   in its merge line.
+- OpenCode use: OpenCode Go runs on a subscription through the OpenCode
+  harness. `t3c` treats `opencode` as a subscription driver kind. The config
+  may place an OpenCode target in any matrix or helper position except the
+  manager. Its use records no `billing`, and the GLM limits of this section,
+  which concern the metered key, do not constrain it.
 - A credit cap on the GLM key, recommended to the owner, is the hard
   guarantee. At the cap the provider answers 402, a credits error, which is a
   quota refusal. Placement only lowers the rate.

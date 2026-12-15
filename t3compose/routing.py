@@ -4,12 +4,14 @@ import re
 
 from . import briefs, records, schema
 from .cli import CommandError, ExitCode, Outcome
-from .config import ConfigValidationError, load_matrix_config, load_quota_state, thaw_value
+from .config import DRIVER_KINDS, ConfigValidationError, load_matrix_config, load_quota_state, thaw_value
 from .quota import utc, live_refusals
 from .jsonio import read_json_with_digest
 
 
 CATALOG_MAX_AGE_SECONDS = 86400
+# The driver kinds a manager provider may have; DRIVER_KINDS lists those a walk may select.
+MANAGER_DRIVER_KINDS = ('claudeAgent', 'codex', 'antigravity')
 
 
 class CatalogError(ValueError):
@@ -234,7 +236,7 @@ def _select(args, cfg, loaded, source):
         raise ConfigValidationError([]) from None
     for manager in (data['manager']['primary'], *data['manager']['quotaFallback']):
         provider = catalog.get(manager.get('providerInstanceId'))
-        if provider is not None and provider['driverKind'] not in ('claudeAgent', 'codex', 'antigravity'):
+        if provider is not None and provider['driverKind'] not in MANAGER_DRIVER_KINDS:
             raise ConfigValidationError([])
     memory = {}
     for entry in live:
@@ -260,7 +262,7 @@ def _select(args, cfg, loaded, source):
             instance = account if account is not None else selection['providerInstanceId']
             provider = catalog.get(instance)
             reason = _availability(provider, selection)
-            if reason is None and provider['driverKind'] not in ('claudeAgent', 'codex', 'antigravity', 'pi'):
+            if reason is None and provider['driverKind'] not in DRIVER_KINDS:
                 reason = 'driver kind not allowed: ' + provider['driverKind']
             if reason is None:
                 block = next((b for b in data['roleBlocks']
