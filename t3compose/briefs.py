@@ -166,7 +166,7 @@ def _metadata(meta):
         _fail('invalid brief metadata')
     if meta['Stage'] not in ('1', '2', '3'):
         _fail('invalid brief stage')
-    if meta['Provider'] not in ('agy', 'pi', 'claude', 'codex'):
+    if meta['Provider'] not in ('agy', 'pi', 'claude', 'codex', 'opencode'):
         _fail('invalid brief provider family')
     rounds = ('implementation', 'corrections', 'continuation') if role == 'worker' else (
         'earlier-review', 'corrections-review', 'final-review')

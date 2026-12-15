@@ -17,6 +17,8 @@ REPO, WORK = 'synthetic/routing', 'WORK-1'
 ACCOUNTS = ['agy-synth-alpha', 'agy-synth-beta', 'agy-synth-gamma']
 DIRECT = 'codex-synth-primary'
 MASTER = 'claude-synth-primary'
+OPENCODE = 'opencode-synth-glm'
+OPENCODE_MODEL = 'opencode-go/glm-5.3'
 NOW = datetime(2020, 1, 1, tzinfo=timezone.utc)
 
 
@@ -151,6 +153,20 @@ class OfflineRouting(OfflineRoutingFixture):
             '2': {'primary': sonnet, 'quotaFallback': [opus]},
             '3': {'primary': opus, 'quotaFallback': []}}
         self.save()
+
+    def add_opencode(self):
+        """An OpenCode provider whose model advertises a variant, and a stage-1 backend Worker cell that
+        tries it first (variant high) and Sol second. Returns the target, the fallback and the provider."""
+        provider = {'providerInstanceId': OPENCODE, 'driverKind': 'opencode', 'canRunChildTask': True,
+                    'canRunCrossProviderChildTask': True, 'constraints': [],
+                    'models': [{'id': OPENCODE_MODEL, 'options': [
+                        {'id': 'variant', 'values': ['t3:default', 'low', 'high', 'max']}]}]}
+        self.catalog['providers'].append(provider)
+        opencode = {'providerInstanceId': OPENCODE, 'model': OPENCODE_MODEL, 'options': {'variant': 'high'}}
+        sol = {'providerInstanceId': DIRECT, 'model': 'gpt-6.1-sol', 'options': {'reasoningEffort': 'high'}}
+        self.cfg['matrix']['worker']['backend-logic']['1'] = {'primary': opencode, 'quotaFallback': [sol]}
+        self.save()
+        return opencode, sol, provider
 
     def test_real_cli_three_successes_and_refusal(self):
         self.current = self.input(child=True)
@@ -364,6 +380,130 @@ class OfflineRouting(OfflineRoutingFixture):
         self.assertEqual(self.select()['chosenIndex'], 0)
         self.assertEqual(self.select()['billing'], 'per-token')
 
+    def test_an_opencode_worker_target_is_selected_with_its_variant_and_no_billing(self):
+        opencode, _, _ = self.add_opencode()
+        self.judge()
+        result = self.select()
+        self.assertEqual(result['targetsTried'],
+                         [{'index': 0, 'selection': opencode, 'account': None, 'reason': 'selected'}])
+        self.assertEqual((result['chosenIndex'], result['providerInstanceId'], result['model'], result['options']),
+                         (0, OPENCODE, OPENCODE_MODEL, {'variant': 'high'}))
+        self.assertEqual(result['selection'], opencode)
+        event = self.events()[-1]
+        schema.validate_event_data('routing-selection', event['data'])
+        self.assertEqual((event['seq'], event['data']['selection']), (result['selectionRef'], opencode))
+        self.assertNotIn('billing', result)
+        self.assertNotIn('billing', event['data'])
+
+    def test_only_the_variants_the_catalog_advertises_are_selected(self):
+        opencode, sol, _ = self.add_opencode()
+        self.judge()
+        for variant in ('t3:default', 'low', 'high', 'max'):
+            with self.subTest(variant=variant):
+                opencode['options']['variant'] = variant
+                self.save()
+                result = self.select()
+                self.assertEqual((result['targetsTried'][0]['reason'], result['chosenIndex'], result['options']),
+                                 ('selected', 0, {'variant': variant}))
+        for variant in ('xhigh', 'High', 'default', True):
+            with self.subTest(unoffered=variant):
+                opencode['options']['variant'] = variant
+                self.save()
+                result = self.select()
+                self.assertEqual([(t['index'], t['reason']) for t in result['targetsTried']],
+                                 [(0, 'option not offered: variant'), (1, 'selected')])
+                self.assertEqual((result['chosenIndex'], result['selection']), (1, sol))
+                self.assertNotIn('billing', result)
+        with self.subTest(unoffered='key'):
+            opencode['options'] = {'variant': 'high', 'effort': 'high'}
+            self.save()
+            self.assertEqual(self.select()['targetsTried'][0]['reason'], 'option not offered: effort')
+
+    def test_unavailable_opencode_targets_give_the_catalog_reasons(self):
+        _, sol, _ = self.add_opencode()
+        self.judge()
+        pristine = copy.deepcopy(self.catalog)
+        for label, change, reason in (
+                ('model', lambda catalog, provider: provider.update(models=[]),
+                 'model not offered: ' + OPENCODE_MODEL),
+                ('child task', lambda catalog, provider: provider.update(canRunChildTask=False),
+                 'canRunChildTask is false'),
+                ('missing', lambda catalog, provider: catalog['providers'].remove(provider),
+                 'missing provider in catalog')):
+            with self.subTest(label=label):
+                self.catalog = copy.deepcopy(pristine)
+                change(self.catalog, next(p for p in self.catalog['providers'] if p['providerInstanceId'] == OPENCODE))
+                self.save()
+                result = self.select()
+                self.assertEqual([(t['index'], t['reason']) for t in result['targetsTried']],
+                                 [(0, reason), (1, 'selected')])
+                self.assertEqual(result['selection'], sol)
+
+    def test_omitted_opencode_options_are_not_defaulted(self):
+        opencode, _, _ = self.add_opencode()
+        opencode['options'] = {}
+        self.save()
+        self.judge()
+        result = self.select()
+        self.assertEqual((result['targetsTried'][0]['reason'], result['chosenIndex'], result['options']),
+                         ('selected', 0, {}))
+        self.assertEqual(self.events()[-1]['data']['selection'],
+                         {'providerInstanceId': OPENCODE, 'model': OPENCODE_MODEL, 'options': {}})
+
+    def test_an_opencode_role_block_skips_only_the_blocked_role(self):
+        opencode, sol, _ = self.add_opencode()
+        self.cfg['matrix']['reviewer']['non-critical']['1'] = {
+            'primary': copy.deepcopy(opencode), 'quotaFallback': [copy.deepcopy(sol)]}
+        self.cfg['roleBlocks'].append(dict(driverKind='opencode', role='worker',
+                                          reason='Synthetic capability failure', evidence='Synthetic probe'))
+        self.save()
+        self.judge()
+        worker = self.select()
+        self.assertEqual([(t['index'], t['reason']) for t in worker['targetsTried']],
+                         [(0, 'role block: Synthetic capability failure'), (1, 'selected')])
+        self.assertEqual(worker['selection'], sol)
+        reviewer = self.select('reviewer')
+        self.assertEqual((reviewer['targetsTried'][0]['reason'], reviewer['chosenIndex'], reviewer['selection']),
+                         ('selected', 0, opencode))
+        self.assertNotIn('billing', reviewer)
+
+    def test_an_opencode_helper_primary_is_selected_without_billing(self):
+        opencode, _, _ = self.add_opencode()
+        for name in ('verifier', 'text'):
+            self.cfg['helpers'][name] = {'primary': copy.deepcopy(opencode), 'quotaFallback': []}
+        self.save()
+        self.current = self.input()
+        for role in ('verifier', 'text'):
+            with self.subTest(role=role):
+                result = self.select(role, stage=None)
+                self.assertEqual((result['targetsTried'][0]['reason'], result['chosenIndex'], result['selection'],
+                                  result['options']), ('selected', 0, opencode, {'variant': 'high'}))
+                self.assertNotIn('billing', result)
+                self.assertNotIn('billing', self.events()[-1]['data'])
+
+    def test_every_configurable_driver_kind_passes_the_walk_and_only_pi_bills(self):
+        _, sol, provider = self.add_opencode()
+        self.judge()
+        self.assertIn('opencode', config.DRIVER_KINDS)
+        for kind in config.DRIVER_KINDS:
+            with self.subTest(kind=kind):
+                provider['driverKind'] = kind
+                self.save()
+                result = self.select()
+                self.assertEqual((result['targetsTried'][0]['reason'], result['chosenIndex']), ('selected', 0))
+                self.assertEqual('billing' in result, kind == 'pi')
+                self.assertEqual('billing' in self.events()[-1]['data'], kind == 'pi')
+        provider['driverKind'] = 'unknown-synth-driver'
+        self.save()
+        result = self.select()
+        self.assertEqual([(t['index'], t['reason']) for t in result['targetsTried']],
+                         [(0, 'driver kind not allowed: unknown-synth-driver'), (1, 'selected')])
+        self.assertEqual(result['selection'], sol)
+
+    def test_the_manager_kinds_are_the_walk_kinds_without_pi_and_opencode(self):
+        self.assertEqual(routing.MANAGER_DRIVER_KINDS, ('claudeAgent', 'codex', 'antigravity'))
+        self.assertEqual(set(config.DRIVER_KINDS) - set(routing.MANAGER_DRIVER_KINDS), {'opencode', 'pi'})
+
     def test_version_two_refused_on_every_command(self):
         self.judge()
         self.cfg = json.loads((ROOT / 'docs/examples/agent-routing.example.json').read_text())
@@ -573,13 +713,15 @@ class OfflineRouting(OfflineRoutingFixture):
         self.assertEqual(self.select()['targetsTried'][0]['reason'],
                          'driver kind not allowed: unknown-synth-driver')
         pi['driverKind'] = 'pi'
-        # Both manager primary and fallback must be subscription providers when present.
-        for instance in (MASTER, DIRECT):
-            provider = next(p for p in self.catalog['providers'] if p['providerInstanceId'] == instance)
-            provider['driverKind'] = 'pi'
-            self.save()
-            self.select(code=3)
-            provider['driverKind'] = 'claudeAgent' if instance == MASTER else 'codex'
+        # Both manager primary and fallback must be subscription providers when present;
+        # neither a Pi nor an OpenCode provider may be the manager.
+        for kind in ('pi', 'opencode'):
+            for instance in (MASTER, DIRECT):
+                provider = next(p for p in self.catalog['providers'] if p['providerInstanceId'] == instance)
+                provider['driverKind'] = kind
+                self.save()
+                self.select(code=3)
+                provider['driverKind'] = 'claudeAgent' if instance == MASTER else 'codex'
 
     def test_rounds_current_input_append_failure_and_state_errors(self):
         self.judge()

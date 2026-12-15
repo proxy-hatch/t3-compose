@@ -585,6 +585,34 @@ class OfflineMatrixConfigValidation(OfflineTestCase):
         data["matrix"]["worker"]["backend-logic"]["2"]["quotaFallback"] = [high, xhigh]
         cfg.validate_config_data(data)
 
+    def test_role_blocks_name_every_driver_kind_opencode_included(self):
+        cfg, base = _cfg(), _matrix_config_dict()
+        self.assertEqual(cfg.DRIVER_KINDS, ("claudeAgent", "codex", "antigravity", "opencode", "pi"))
+
+        def block(kind, role="worker"):
+            return {"driverKind": kind, "role": role, "reason": "Synthetic probe failed.",
+                    "evidence": "Synthetic evidence."}
+
+        for kind in cfg.DRIVER_KINDS:
+            with self.subTest(kind=kind):
+                data = copy.deepcopy(base)
+                data["roleBlocks"] = [block(kind)]
+                loaded, _ = cfg.validate_config_data(data)
+                self.assertEqual(loaded["roleBlocks"][0]["driverKind"], kind)
+        data = copy.deepcopy(base)
+        data["roleBlocks"] = [block(kind) for kind in cfg.DRIVER_KINDS]
+        cfg.validate_config_data(data)  # one block per kind for the same role
+        data["roleBlocks"] = [block("opencode", role) for role in cfg.ROLE_BLOCK_ROLES]
+        cfg.validate_config_data(data)  # one kind may block each role
+        data["roleBlocks"] = [block("opencode"), block("pi"), block("opencode")]
+        self.assert_invalid(data, "roleBlocks[2]", "duplicate-role-block")
+        for kind in ("other", "OpenCode", "open-code", "opencode "):
+            with self.subTest(unknown=kind):
+                data["roleBlocks"] = [block(kind)]
+                self.assert_invalid(data, "roleBlocks[0].driverKind", "invalid-driver-kind")
+        self.write_json(self.config_path, {**base, "roleBlocks": [block("opencode")]})
+        self.assertEqual(cfg.load_matrix_config(self.config_path).data["roleBlocks"][0]["driverKind"], "opencode")
+
     def test_docs_lane_and_docs_criterion_are_optional(self):
         cfg, docs = _cfg(), _matrix_config_dict()
         base = _without_docs(docs)

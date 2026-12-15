@@ -107,7 +107,10 @@ CLAUSES = {
         "Where GLM is a cell's last fallback, a GLM refusal leaves the cell dry: exit 5, and the "
         "work waits for the earliest remembered refusal to expire.",
         "Pi may never be the manager, and a driver kind other than `claudeAgent`, `codex`, "
-        "`antigravity` and `pi` is unavailable.",
+        "`antigravity`, `opencode` and `pi` is unavailable.",
+        "`opencode` is a subscription kind like `claudeAgent`, `codex` and `antigravity`, not "
+        "Pi's metered GLM: it records no `billing`, the GLM limits above do not apply to it, and "
+        "it may never be the manager.",
         "skipped when unavailable (record the skip and its reason in the lead's log)",
         "advisory, no fallback, skipped when unavailable",
         "never the review of record",
@@ -126,6 +129,7 @@ CLAUSES = {
         "Keep the Task current with `main`: when `main` has gained merges since the review base, "
         "start the next round from the new `main` (a new work epoch) and carry the unmerged "
         "commits over, before taking final evidence.",
+        "`PROVIDER` names the harness family (agy, pi, claude, codex or opencode), never an account.",
         "for a Pi child until Pi's instruction-file handling is verified (plan decision 9)",
         "`git diff --check` prints nothing and no `__pycache__` remains",
         "Its exact `Move-rule: three-case-v1` block",

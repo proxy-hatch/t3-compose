@@ -90,8 +90,9 @@ read once, after the state is loaded, and that aware UTC time is used for both
 catalog freshness and refusal expiry. After loading the saved catalog and
 validating refusal times (exit 3 on invalid times), every manager primary and
 quota fallback present in the catalog must have driver kind `claudeAgent`,
-`codex` or `antigravity`; otherwise exit 3. Missing manager providers are not
-checked. Live refusal keys map instance/account and model to their latest expiry.
+`codex` or `antigravity`, so a `pi` or an `opencode` provider cannot be the
+manager; otherwise exit 3. Missing manager providers are not checked. Live
+refusal keys map instance/account and model to their latest expiry.
 See [quota commands](quota.md) for refusal recording and active-pointer moves.
 
 ### Ordered target walk
@@ -110,9 +111,11 @@ Checks run in this order; the first failure supplies the reason:
    `constraints: <text>`, `model not offered: <model>`, or
    `option not offered: <key>`. Requested option values must match their
    advertised types and values. Omitted options are empty; defaults are not substituted.
-2. Driver kind: subscription `claudeAgent`, `codex`, `antigravity`, and
-   metered `pi` are allowed for every role and position. Otherwise:
-   `driver kind not allowed: <kind>`.
+   The `variant` option of an `opencode` model is checked like any other
+   option: the configured value must be advertised, and it passes on unchanged.
+2. Driver kind: subscription `claudeAgent`, `codex`, `antigravity` and
+   `opencode`, and metered `pi`, are allowed for every role and position.
+   Otherwise: `driver kind not allowed: <kind>`.
 3. Matching driver-kind/role block: `role block: <configured reason>`.
 4. Live refusal for this instance/account and model:
    `live quota refusal until <expiresAt>`.
@@ -131,9 +134,9 @@ null otherwise), `round`, post-floor `criticality` and `scope`,
 `catalogReadAt`, `catalogDigest` and `quotaStateDigest`.
 The walk starts at index 0 with no gaps and ends at the chosen entry.
 Digests describe the exact loaded file bytes. A chosen `pi` provider,
-including a pool account, adds `billing: "per-token"`; subscriptions omit it.
-A worker selection that fell back from `DOCS` adds `laneFallback`; no other
-selection has it.
+including a pool account, adds `billing: "per-token"`; subscriptions,
+`opencode` included, omit it. A worker selection that fell back from `DOCS`
+adds `laneFallback`; no other selection has it.
 
 The result is that payload plus `selectionRef`, resolved
 `providerInstanceId`, `model` and `options`. A failed durable append
@@ -216,7 +219,8 @@ stage advancement.
 - 0: recorded, or pre-pass skipped with no record.
 - 2: invalid arguments, input or records, or append failure; sanitized message.
 - 3: invalid config or quota state, including stored refusal times or a
-  non-subscription manager found in the catalog; sanitized message.
+  manager found in the catalog with a driver kind a manager may not have;
+  sanitized message.
 - 4: current input, decision or catalog needed; one JSON object with `reason`,
   plus `startingStage` when below the starting stage or `reachedStage`
   when a stage prerequisite fails.

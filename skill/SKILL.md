@@ -207,8 +207,11 @@ and `<root>/docs/cli/quota.md` hold the commands. Its rules:
   answers 402, a quota refusal. Where GLM is a cell's last fallback, a GLM
   refusal leaves the cell dry: exit 5, and the work waits for the earliest
   remembered refusal to expire. Pi may never be the manager, and a driver kind
-  other than `claudeAgent`, `codex`, `antigravity` and `pi` is unavailable. The
-  owner is also advised that the key should allow no training or retention.
+  other than `claudeAgent`, `codex`, `antigravity`, `opencode` and `pi` is
+  unavailable. The owner is also advised that the key should allow no training
+  or retention. `opencode` is a subscription kind like `claudeAgent`, `codex`
+  and `antigravity`, not Pi's metered GLM: it records no `billing`, the GLM
+  limits above do not apply to it, and it may never be the manager.
 - A core Task's stage-1 review starts with the pre-pass: advisory, no
   fallback, skipped when unavailable (record the skip and its reason in the
   lead's log), never the review of record. Select it
@@ -289,9 +292,9 @@ starting stage, and escalations recorded before the newest input do not count.
    a `Round` (Worker: implementation, corrections or continuation; Reviewer:
    earlier-review, corrections-review or final-review) and, for a Reviewer, a
    `Mode` (record or pre-pass). `PROVIDER` names the harness family (agy, pi,
-   claude or codex), never an account. A brief for an agy child, and for a Pi
-   child until Pi's instruction-file handling is verified (plan decision 9),
-   carries every rule inline.
+   claude, codex or opencode), never an account. A brief for an agy child, and
+   for a Pi child until Pi's instruction-file handling is verified (plan
+   decision 9), carries every rule inline.
 4. Record `dispatch-intent` with `--checkout PATH` (the dispatching checkout:
    the store checks that its HEAD equals the provisioned commit and that the
    start commit exists) and the instance, model and options `route select`
