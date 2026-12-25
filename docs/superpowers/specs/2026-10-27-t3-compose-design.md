@@ -6,9 +6,12 @@ Status: design decisions approved by Shawn on 2026-10-27. This revision, made on
 [implementation-plan](#decisions-on-the-implementation-plan) decisions, and the
 [findings](#findings). The revision made on 2026-11-01 records Shawn's model
 routing matrix decision ([decision 20](#decisions-on-the-implementation-plan));
-the public matrix is [docs/routing-matrix.md](../../routing-matrix.md). It
-takes effect when its pull request merges. No
-decisions remain [open](#open-decisions).
+the public matrix is [docs/routing-matrix.md](../../routing-matrix.md). The
+revision made on 2026-12-25 records Shawn's decision on a Task from a thread
+bound to another repository
+([decision 21](#decisions-on-the-implementation-plan)). Each revision takes
+effect when its pull request merges. No decisions remain
+[open](#open-decisions).
 Implementation and live validation are pending.
 
 Terminology: [project glossary](../../../GLOSSARY.md). A Task is one pull request;
@@ -315,7 +318,10 @@ work is not a failover; it follows the escalation protocol. Refusal memory
 lasts 30 minutes, keyed by provider instance and model, or by pool account and
 model; every dispatcher skips a remembered key until 30 minutes after the
 refusal was observed. A reported reset time is recorded but never used for
-skipping, because it can be wrong.
+skipping, because it can be wrong. A dispatcher cancels the refused child before
+it dispatches the next target: T3 has resumed children that stopped on a usage
+limit once the limit reset (F10), and a resumed child would go on beside its
+replacement.
 
 The pool walk: start at the active account, go in pool order, wrap around once.
 Skip an account that does not offer the requested model and options, or that
@@ -537,9 +543,10 @@ Each managed repository has one manager thread, bound to a checkout of its T3
 project's repository. T3 takes a worktree-isolated child's base from the manager's
 checkout HEAD but creates the worktree in the T3 project's repository, and it
 cannot change a thread's workspace after creation. A thread bound to another
-repository therefore cannot provision such children (F1). The t3-compose build
-manager is bound to the t3-compose root; the pilot runs from a manager thread
-bound to the rapid-ship root (re-home decision 1).
+repository therefore cannot provision such children (F1); a Task that it starts
+follows [its own rule](#a-task-from-a-thread-bound-elsewhere). The t3-compose
+build manager is bound to the t3-compose root; the pilot runs from a manager
+thread bound to the rapid-ship root (re-home decision 1).
 
 A root-bound manager uses the owner's checkout. It never moves that checkout or
 writes to it: no switch, reset, stash, commit or file edit. The exceptions
@@ -556,6 +563,9 @@ are:
   T3 has not already fast-forwarded it (plan decision 2, dated 2026-10-27).
 - A push of a reviewed commit for publication, which changes only the remote and
   its remote-tracking refs.
+- After a merge in a Task from a thread bound elsewhere, the coordinator's
+  removal of the worktrees and branches that children made for themselves, only
+  as [that section](#a-task-from-a-thread-bound-elsewhere) sets out.
 - Operations that Shawn explicitly requests.
 
 Neither a fetch nor a push moves HEAD, the index, the working tree, a stash or a
@@ -570,7 +580,9 @@ Each Worker brief therefore names three commits:
 
 - The provisioned commit: the checkout HEAD of the thread that dispatches the
   Worker, where T3 starts the Worker's worktree. That thread is the manager's, or
-  a feature lead's for the lead's own children.
+  a feature lead's for the lead's own children. In a Task from a thread bound
+  elsewhere it is the HEAD of the managed repository's root checkout, which
+  stands in for the dispatching checkout.
 - The start commit: a new Task's base, or the previous head for a Corrections or
   continuation round.
 - The Task's review base. It does not change between rounds.
@@ -584,16 +596,56 @@ Before any edit, the Worker checks HEAD and the tree in its worktree:
 - Anything else, including a branch that already holds commits: the Worker stops
   and reports. A Worker that finds a commit missing does not fetch.
 
-Shared isolation starts a child in the manager's checkout (F1). Use it only for
-the takeover exception under
-[Taking over existing Claude work](#taking-over-existing-claude-work).
+Shared isolation starts a child in the dispatching thread's checkout (F1). Use it
+only for the takeover exception under
+[Taking over existing Claude work](#taking-over-existing-claude-work) and for a
+Task from a thread bound elsewhere.
+
+### A Task from a thread bound elsewhere
+
+A thread that Shawn directs may start a Task that he approved for a managed
+repository, even when its own T3 project holds another one (plan decision 21).
+It does the manager's part for that Task only: it reads the repository's open
+works first, starts the Feature lead, creates the work and records the lead
+assignment, under the same writer identities. It reads the other works and
+appends events only to this Task's work, and it tells Shawn instead of
+reconciling a work that another writer owns. An open item of such a work does
+not stop the Task, unless that work or the repository's manager thread holds a
+file the Task needs: the thread then stops and tells Shawn. It finds such a file
+by comparing the `ownedPaths` of every other open work with the Task's, and by
+reading `git status --porcelain` of the root checkout for changes under the
+Task's owned paths. The lead assignment's reason names the Task's work and
+quotes Shawn's approval of the Task, and rapid-ship work still waits for the
+pilot. The lead reports to the thread that started the Task, and that thread
+tells Shawn. The routing config and policy, the interfaces Tasks share and every
+other Task stay with the repository's manager thread.
+
+T3 has run every lead and child in the starting thread's project (F9), so they
+use shared isolation, and each child's harness can load the starting checkout's
+instruction files and memory index on its own provider. The lead edits no
+project files. Each Worker and Reviewer makes its own worktree of the managed
+repository, once, with the exact command its brief gives: a new branch and a new
+folder at its start commit, which for a Reviewer is the review head. The brief
+quotes Shawn's decision and says that this command is the one exception to its
+rule that the child never modifies the owner's checkout. The child works only
+there, and stops when the command fails. In the records the dispatching checkout
+and the provisioned commit are those of the managed repository's root checkout.
+No removal of these worktrees by T3 has been seen. After the merge the
+coordinator removes the worktree and branch of each child whose branch head is
+the pull request's reviewed final head or an ancestor of it, and keeps and names
+every other. A child that stopped on a usage limit may be resumed by T3 once the
+limit resets (F10), and would then go on beside the next child: the coordinator
+cancels a refused child before it dispatches the next one.
 
 ## Work cycle
 
 1. Reconcile existing work before assigning anything. Read the applicable guides,
    run the repository's settings doctor, inspect the approved plan and check that
-   no other manager, Feature lead or Worker owns the work being assigned. When a
-   Feature lead is assigned to a Task, it runs the Task's local dispatch,
+   no other manager, Feature lead or Worker owns the work being assigned. A
+   thread bound elsewhere does this only for its own Task, as
+   [a Task from a thread bound elsewhere](#a-task-from-a-thread-bound-elsewhere)
+   sets out. When a Feature lead is assigned to a Task, it runs the Task's local
+   dispatch,
    earlier-round independent reviews, required checks, its Task's final-head
    review and its Task's pull request publication below with the original
    requirements, relevant designs and interfaces, callers and tests in context;
@@ -610,9 +662,13 @@ the takeover exception under
 3. Record dispatch intent before calling T3. Use a stable `clientRequestId` for
    retries of that same dispatch and retain the returned `taskId`.
 4. Dispatch asynchronously with explicit provider/model selection. Use T3-managed
-   worktree isolation for new writers. Confirm first that the start commit exists
-   and that the dispatching thread's checkout HEAD is still the provisioned
-   commit. T3 starts the worktree at that HEAD and copies no uncommitted changes.
+   worktree isolation for new writers, except in
+   [a Task from a thread bound elsewhere](#a-task-from-a-thread-bound-elsewhere).
+   Confirm first that the start commit exists
+   and that the dispatching checkout's HEAD is still the provisioned
+   commit. T3 starts the worktree that it creates at that HEAD and copies no
+   uncommitted changes; a child that makes its own worktree starts it at the
+   start commit.
    Before any edit, the Worker checks HEAD as
    [Manager threads and bases](#manager-threads-and-bases) describes.
 5. On completion, the responsible coordinator (the assigned Feature lead, or the
@@ -882,12 +938,15 @@ For an existing worktree, verify its base, branch, dirty state and absence of a
 live writer before assigning a recovery brief. A recovery child may use shared
 isolation from the manager and an explicitly owned existing worktree path, working
 only there; it must not edit the manager's checkout. This exception is for takeover
-only; new work uses worktree isolation. No automatic reset, stash, cleanup or replay occurs.
+only; new work starts in a new worktree. No automatic reset, stash, cleanup or replay occurs.
 
 This exception is not yet verified. The old Claude manager saw the Edit tool
 refuse paths under rapid-ship's `.worktrees/` from a Session rooted in another
 folder; that is a claim from the previous T3 manager's handoff, not re-run. At
-pilot start, test the exception before any recovery brief relies on it.
+pilot start, test the exception before any recovery brief relies on it. F9 does
+not repeat that test: it shows only that 18 Claude children changed files, with
+their harness's own file tools, in worktrees they made themselves. The takeover
+exception, in an existing worktree, stays untested.
 
 ## Pilot and validation
 
@@ -1423,11 +1482,28 @@ numbers match the plan's Decisions section.
   `billing: "per-token"`, and a lead lists its GLM uses in its merge line. A
   credit cap on the GLM key, recommended to the owner, is the hard guarantee:
   at the cap the provider answers 402, a quota refusal.
+- **Decision 21, 2026-12-25: a Task from a thread bound elsewhere.**
+  T3 ran every delegated child in its thread's own project (F9), so a thread
+  bound to another repository had no written way to start a Task here. Told
+  that T3's own instructions forbid a checkout that a child makes from its
+  task's text, Shawn said: "override. go with git checkout route".
+  Such a thread may start a Task that Shawn approved, and its Workers and
+  Reviewers make their own worktrees, as
+  [its own rule](#a-task-from-a-thread-bound-elsewhere) sets out. It replaces
+  "a thread bound to another repository cannot provision such children" as a
+  reason not to start, and the takeover exception as the only use of shared
+  isolation. It keeps one manager thread for each managed repository, a new
+  worktree and branch for every Worker and Reviewer, the three commits and the
+  move rule, and the rules for records, routing, reviews, publication and
+  merging, with one exception that applies to every Task: a dispatcher cancels a
+  refused child before it dispatches the next one (F10). A thread bound to the
+  managed repository still uses T3's worktree isolation.
 
 ## Findings
 
 The T3 manager thread that preceded the re-home gathered F1 to F7 on 2026-10-27.
-The build manager observed F8 the same day. The evidence is recorded in `.local/`.
+The build manager observed F8 the same day. F9 and F10 were read from T3's own
+records on 2026-12-25. The evidence is recorded in `.local/`.
 
 - **F1, T3 isolation semantics.** `delegate_task` with `isolation: "worktree"`
   takes the base from the parent thread's checkout HEAD (its worktree path, else
@@ -1493,6 +1569,40 @@ The build manager observed F8 the same day. The evidence is recorded in `.local/
     `.local/`.
   - Changes: [Sources of truth and local records](#sources-of-truth-and-local-records)
     and [Checks and publication](#checks-and-publication).
+- **F9, a child can make its own worktree of another repository.** Between
+  2026-12-13 and 2026-12-25, 44 delegated children with full access ran
+  `git worktree add` themselves, 41 with one command and three with two or
+  three different ones. 42 made the worktree of a repository other than the one
+  their thread's project holds; the other two made theirs in a folder that the
+  count could not tie to a repository. 33 of the 44 completed, 30 of them after
+  changing files there with their harness's own file tools: 18 Claude, 10 agy
+  and 2 OpenCode children. The other 11 hit a usage limit or were stopped. Every
+  one of the 1,909 delegated children in T3's records ran in the same T3
+  project as the thread that started it.
+  - Status: read from T3's records on 2026-12-25 and counted again that day with
+    a stricter script; recorded in `.local/`. It contradicts the statement in
+    the brief templates and in
+    [docs/cli/briefs.md](../../cli/briefs.md) that agy's file tool cannot read
+    outside its worktree. That statement stays until a Task checks and corrects
+    it, and an agy brief still carries every rule inline.
+  - Changes: [a Task from a thread bound elsewhere](#a-task-from-a-thread-bound-elsewhere)
+    and plan decision 21.
+- **F10, T3 resumes a child that stopped on a usage limit.** When a child
+  stopped with a message about a usage limit, a quota or a rate limit, T3 ran
+  the same child thread again, with the prompt "Continue where you left off.",
+  once the limit's reset time had passed. Between 2026-11-01 and 2026-12-25, 42
+  such runs started. Of the 69 children that stopped with such a message in that
+  period, 34 were resumed: 29 of 40 agy, 5 of 7 Claude, none of 4 Codex and none
+  of 18 OpenCode children. On 2026-12-25, the first Worker of a Task started
+  under plan decision 21 was refused before its first command. T3 resumed it 90
+  minutes later, when the next Worker already held its branch name, so its first
+  command failed and it stopped. A child that its parent cancelled with
+  `task_cancel` was not resumed: three that were cancelled 13 to 21 seconds
+  after their refusal, before their reset, never ran again, and each one's
+  record holds `autoResume: false` and names a cancel command.
+  - Status: read from T3's records on 2026-12-25; recorded in `.local/`.
+  - Changes: [a Task from a thread bound elsewhere](#a-task-from-a-thread-bound-elsewhere),
+    the reactive failover rule and the quota-refusal steps of the skill.
 
 ## Open decisions
 

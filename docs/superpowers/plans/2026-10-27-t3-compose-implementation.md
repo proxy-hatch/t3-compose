@@ -4,8 +4,9 @@ Status: proposed on 2026-10-27, revised on 2026-10-28 to record decisions 1–19
 and shared contracts CD-1 to CD-4, with the dated Engineering manager amendments
 below, and revised on 2026-11-01 to record decision 20 (the model routing
 matrix; [docs/routing-matrix.md](../../routing-matrix.md)) and Tasks MX-1,
-MX-2, MX-3a, MX-3b and MX-4, plus the PB-1 and MX-3a splits below. It follows
-the design revision in pull request
+MX-2, MX-3a, MX-3b and MX-4, plus the PB-1 and MX-3a splits below, and revised
+on 2026-12-25 to record decision 21 (a Task from a thread bound elsewhere). It
+follows the design revision in pull request
 #1 at `906fdb0` and the owner decisions recorded below. The revision takes effect
 when its pull request merges. Implementation and live validation remain
 pending.
@@ -331,7 +332,8 @@ identity. Labeled synthetic runs use `synthetic/<name>`.
   sequence number, even when writers append different kinds. Commits are full
   40-character SHAs.
 - A writer is `manager@<identity>` for the manager thread bound to that
-  repository, or `lead:<WORK-ID>@<identity>` for a Feature lead.
+  repository, or for a thread bound elsewhere that does the manager's part for
+  one Task (decision 21), or `lead:<WORK-ID>@<identity>` for a Feature lead.
 - An unresolved value is `{"unknown": "<what is unresolved>"}`, never an
   omitted field.
 - The global index is the set of work directories under an identity. There is
@@ -2565,9 +2567,10 @@ Tasks.
     metered-use reporting ([decision 20](#decisions)).
   - Dispatch: read the actual checkout HEAD at every dispatch, even after T3
     fast-forwards it; preflight the three commits; `dispatch-intent` before
-    `delegate_task`; async mode, worktree isolation, an explicit provider and
-    model, and a stable `clientRequestId` of the form
-    `t3c-<work>-<role>-r<round>`, which the task title repeats; then
+    `delegate_task`; async mode, worktree isolation (except in a Task from a
+    thread bound elsewhere, where the child makes its own worktree: decision
+    21), an explicit provider and model, and a stable `clientRequestId` of the
+    form `t3c-<work>-<role>-r<round>`, which the task title repeats; then
     `dispatch-confirmed` with the `taskId`. An intent without a `taskId` is
     resolved from T3 first, through its thread list or a search for the title.
     The manager reissues the same call, with the same `clientRequestId` and
@@ -2593,9 +2596,11 @@ Tasks.
     head; a non-critical Task keeps the lead's own review
     ([decision 20](#decisions)).
   - The lead protocol from [decision 20](#decisions): on a quota refusal,
-    record it, clear the refused dispatch with a stopped-and-preserved
-    reconciliation, and dispatch the same cell's next target with the same
-    brief and a new `clientRequestId`, starting at the round's previous start
+    record it, cancel the refused child with `task_cancel` (T3 has resumed
+    refused children; design F10), clear the refused dispatch with a
+    stopped-and-preserved reconciliation, and dispatch the same cell's next
+    target with the same brief and a new `clientRequestId`, starting at the
+    round's previous start
     commit or the latest completed result's commit (the refused child's
     commits stay on its branch); on an `<ESCALATION_REQUEST>`, dispatch the
     next stage's primary with the original brief plus the block plus a start
@@ -3400,6 +3405,24 @@ Shawn added these decisions on 2026-10-28:
     `billing: "per-token"`, and a lead lists its GLM uses in its merge
     line. A credit cap on the GLM key, recommended to the owner, is the
     hard guarantee: at the cap the provider answers 402, a quota refusal.
+21. **A Task from a thread bound elsewhere, 2026-12-25.** T3 ran every
+    delegated child in its thread's own project (design F9), so a thread bound
+    to another repository had no written way to start a Task here. Told that
+    T3's own instructions forbid a checkout that a child makes from its task's
+    text, Shawn said: "override. go with git checkout route".
+    Such a thread may start a Task that Shawn approved. It does the manager's
+    part for that Task only, and starts the Feature lead with shared
+    isolation. Each of the lead's Workers and Reviewers makes its own worktree
+    of the managed repository, with the exact command its brief gives. After
+    the merge the coordinator removes a child's worktree and branch when the
+    branch head is the pull request's reviewed final head or an ancestor of it,
+    and keeps and names every other. The design's
+    [manager threads section][d-bases] carries the contract, and the skill
+    holds the steps. A thread bound to the managed repository still uses T3's
+    worktree isolation; the records, routing, review, publication and merge
+    rules do not change, with one exception that applies to every Task: a
+    dispatcher cancels a refused child before it dispatches the next one
+    (design F10).
 
 ### PV-COMPAT Explicit publisher policy interface
 
