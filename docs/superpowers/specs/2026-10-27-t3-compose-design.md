@@ -310,7 +310,10 @@ Reactive failover: always dispatch the primary; never estimate or pre-check
 quota. Classify a failed child by its own response. A quota refusal — a usage
 limit, an exhausted quota, a credits error, or a rate limit whose retry time is
 over 5 minutes or missing — is recorded and the next target is dispatched at
-once. A transient error — a rate limit of 5 minutes or less, "at capacity", or
+once. T3 resumes a child that stopped on a usage limit once the limit resets
+(F10), so the dispatcher cancels the refused child before it dispatches the
+next target. A transient error — a rate limit of 5 minutes or less, "at
+capacity", or
 a 5xx — is retried once on the same target after the stated wait, 1 minute when
 none is stated, and never recorded as quota. An environment block makes the
 target unavailable for this dispatch; it is not quota. A failure inside the
@@ -605,27 +608,40 @@ assignment, under the same writer identities. It reads the other works and
 appends events only to this Task's work, and it tells Shawn instead of
 reconciling a work that another writer owns. An open item of such a work does
 not stop the Task, unless that work or the repository's manager thread holds a
-file the Task needs: the thread then stops and tells Shawn. The lead
-assignment's reason quotes Shawn's approval of the Task, and rapid-ship work
-still waits for the pilot. The routing config and policy, the interfaces Tasks
-share and every other Task stay with the repository's manager thread.
+file the Task needs: the thread then stops and tells Shawn. It finds such a file
+by comparing the `ownedPaths` of every other open work with the Task's. The lead
+assignment's reason names the Task's work and quotes Shawn's approval of the
+Task, and rapid-ship work still waits for the pilot. The lead reports to the
+thread that started the Task, and that thread tells Shawn. The routing config
+and policy, the interfaces Tasks share and every other Task stay with the
+repository's manager thread.
 
-T3 runs the lead and the lead's children in the starting thread's project, so
-they use shared isolation. The lead edits no project files. Each Worker and
-Reviewer makes its own worktree of the managed repository (F9), once, with the
-exact command its brief gives: a new branch and a new folder at its start
-commit, which for a Reviewer is the review head. It works only there, and stops
-when the command fails. In the records the dispatching checkout and the
-provisioned commit are those of the managed repository's root checkout. T3 does
-not remove these worktrees; the coordinator does after the merge, and keeps any
-whose work the merge does not hold.
+T3 has run every lead and child in the starting thread's project (F9), so they
+use shared isolation, and each child's harness can load the starting checkout's
+instruction files and memory index on its own provider. The lead edits no
+project files. Each Worker and Reviewer makes its own worktree of the managed
+repository, once, with the exact command its brief gives: a new branch and a new
+folder at its start commit, which for a Reviewer is the review head. The brief
+quotes Shawn's decision and says that this command is the one exception to its
+rule that the child never modifies the owner's checkout. The child works only
+there, and stops when the command fails. In the records the dispatching checkout
+and the provisioned commit are those of the managed repository's root checkout.
+No removal of these worktrees by T3 has been seen. The coordinator removes them
+after the merge: a child whose branch head is the pull request's reviewed final
+head or an ancestor of it, and keeps and names every other. A child that stopped
+on a usage limit may be resumed by T3 once the limit resets (F10), and would
+then go on beside the next child: the coordinator cancels a refused child before
+it dispatches the next one.
 
 ## Work cycle
 
 1. Reconcile existing work before assigning anything. Read the applicable guides,
    run the repository's settings doctor, inspect the approved plan and check that
-   no other manager, Feature lead or Worker owns the work being assigned. When a
-   Feature lead is assigned to a Task, it runs the Task's local dispatch,
+   no other manager, Feature lead or Worker owns the work being assigned. A
+   thread bound elsewhere does this only for its own Task, as
+   [a Task from a thread bound elsewhere](#a-task-from-a-thread-bound-elsewhere)
+   sets out. When a Feature lead is assigned to a Task, it runs the Task's local
+   dispatch,
    earlier-round independent reviews, required checks, its Task's final-head
    review and its Task's pull request publication below with the original
    requirements, relevant designs and interfaces, callers and tests in context;
@@ -1463,10 +1479,10 @@ numbers match the plan's Decisions section.
   credit cap on the GLM key, recommended to the owner, is the hard guarantee:
   at the cap the provider answers 402, a quota refusal.
 - **Decision 21, 2026-12-25: a Task from a thread bound elsewhere.**
-  T3 runs a delegated child only in its thread's own project, so a thread bound
-  to another repository had no written way to start a Task here. Told that T3's
-  own instructions forbid a checkout that a child makes from its task's text,
-  Shawn said: "override. go with git checkout route".
+  T3 ran every delegated child in its thread's own project (F9), so a thread
+  bound to another repository had no written way to start a Task here. Told
+  that T3's own instructions forbid a checkout that a child makes from its
+  task's text, Shawn said: "override. go with git checkout route".
   Such a thread may start a Task that Shawn approved, and its Workers and
   Reviewers make their own worktrees, as
   [its own rule](#a-task-from-a-thread-bound-elsewhere) sets out. It replaces
@@ -1481,8 +1497,8 @@ numbers match the plan's Decisions section.
 ## Findings
 
 The T3 manager thread that preceded the re-home gathered F1 to F7 on 2026-10-27.
-The build manager observed F8 the same day. F9 was read from T3's own records on
-2026-12-25. The evidence is recorded in `.local/`.
+The build manager observed F8 the same day. F9 and F10 were read from T3's own
+records on 2026-12-25. The evidence is recorded in `.local/`.
 
 - **F1, T3 isolation semantics.** `delegate_task` with `isolation: "worktree"`
   takes the base from the parent thread's checkout HEAD (its worktree path, else
@@ -1566,6 +1582,22 @@ The build manager observed F8 the same day. F9 was read from T3's own records on
     it, and an agy brief still carries every rule inline.
   - Changes: [a Task from a thread bound elsewhere](#a-task-from-a-thread-bound-elsewhere)
     and plan decision 21.
+- **F10, T3 resumes a child that stopped on a usage limit.** When a child
+  stopped with a message about a usage limit or quota, T3 ran the same child
+  thread again, with the prompt "Continue where you left off.", once the limit's
+  reset time had passed. Between 2026-11-01 and 2026-12-25, 42 such runs
+  started. Of the 69 children that stopped with such a message in that period,
+  34 were resumed: 29 of 40 agy, 5 of 7 Claude, none of 4 Codex and none of 18
+  OpenCode children. On 2026-12-25, the first Worker of a Task started under
+  plan decision 21 was refused before its first command. T3 resumed it 90
+  minutes later, when the next Worker already held its branch name, so its
+  first command failed and it stopped. A child that its parent cancelled with
+  `task_cancel` was not resumed: three that were cancelled 13 to 21 seconds
+  after their refusal, before their reset, never ran again, and T3's record of
+  each holds `autoResume: false`.
+  - Status: read from T3's records on 2026-12-25; recorded in `.local/`.
+  - Changes: [a Task from a thread bound elsewhere](#a-task-from-a-thread-bound-elsewhere),
+    the reactive failover rule and the quota-refusal steps of the skill.
 
 ## Open decisions
 

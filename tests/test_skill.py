@@ -44,7 +44,7 @@ CLAUSES = {
         "another Task's pull request.",
         "Never read, print or pass a secret in argv.",
         "A Keychain prompt gets Allow, never Always Allow.",
-        "after the merge, the coordinator's removal of the worktrees and branches that children "
+        "the coordinator's removal, after the merge, of the worktrees and branches that children "
         "made for themselves, only as Dispatch sets out",
     ),
     "Roles": (
@@ -58,23 +58,43 @@ CLAUSES = {
     ),
     "Start and restart": (
         "Confirm which repository the thread's T3 project holds.",
+        "In T3's records of 2026-12-25 (design F9), every delegated child ran in its thread's own "
+        "project.",
         "A thread that Shawn directs may start a Task that he approved for a managed repository, "
         "even when its own T3 project holds another one.",
+        "Shawn overrode that for this case on 2026-12-25 (plan decision 21).",
         "Hard rule 6 still holds: rapid-ship work waits for the pilot.",
+        "Every child of such a Task starts in the starting thread's checkout, and its harness "
+        "can load that checkout's instruction files and memory index on the child's own "
+        "provider, before it reads its brief.",
+        "A thread whose checkout holds private files tells Shawn that before it starts the Task.",
+        'In such a Task, "the manager" of this skill is the thread that started it, and it tells '
+        "Shawn what the lead reports.",
         "Run steps 2 to 4 above to read, not to write: read every other work, append events only "
-        "to this Task's work, and tell Shawn instead of reconciling a work that another writer "
-        "owns.",
+        "to this Task's work (the work whose ID the `lead-assignment` reason names), and tell "
+        "Shawn instead of reconciling a work that another writer owns.",
         "An open item of such a work does not stop this Task, except when that work, or the "
-        "repository's manager thread, holds a file this Task needs: then stop and tell Shawn.",
+        "repository's manager thread, holds a file this Task needs: compare the `ownedPaths` in "
+        "the `work.json` of every other open work with this Task's owned paths, and read "
+        "`git status --porcelain` in the managed repository's root checkout for changes under "
+        "them. On an overlap, stop and tell Shawn.",
         'Start the Feature lead with `delegate_task`, `isolation: "shared"` and its launch '
         "message.",
         "The launch message tells the lead that the checkout it starts in belongs to another "
         "repository: it changes nothing there, names the managed repository's root checkout in "
-        "every Git command (`git -C`) and uses absolute paths.",
+        "every Git command (`git -C`), uses absolute paths, and runs each `t3c` publication "
+        "command and the SUITE in one command that starts with `cd` to a worktree of the managed "
+        "repository at the final head (`t3c publish pr` has no repository-path option), because "
+        "the shell can return to the starting folder after each command.",
+        "It also tells the lead that it removes its children's worktrees and branches after its "
+        "own merge, as Dispatch sets out.",
         "Without Feature leads in that repository, coordinate the Task yourself.",
         "With a lead, record the `lead-assignment` with the lead's thread, and put Shawn's "
-        "approval of the Task in its reason: his words and where he gave them.",
-        "The launch message tells the lead to wait until `t3c work show` returns it.",
+        "approval of the Task in its reason: his words and where he gave them, and the Task's "
+        "work ID.",
+        "The launch message tells the lead to wait until `t3c work show` returns it, checking "
+        "every 30 seconds for 5 minutes; after that the lead stops and reports.",
+        "After the merge, check `main` and the machine as the manager does.",
         "The routing config and policy, the interfaces Tasks share and every other Task stay with "
         "the repository's manager thread.",
         "Start nothing new until every item is reconciled.",
@@ -164,37 +184,68 @@ CLAUSES = {
         "The digest they print is the intent's `briefDigest`.",
         "Cancel a child that landed wrong within seconds with `task_cancel`.",
         "In a thread bound elsewhere the child makes its own worktree",
+        "As T3 ran every delegated child in its thread's own project (design F9), a child of a "
+        "thread bound elsewhere makes its own worktree (plan decision 21).",
+        "`R` is the managed repository's root checkout.",
         "For the records, `R` stands in for the dispatching checkout",
         "`git -C R worktree add -b BRANCH PATH START`",
         'The call and the `dispatch-intent` both use `isolation: "shared"`.',
-        "`R`, `PATH` and `START` are absolute. `PATH` is `R-worktrees/<clientRequestId>`, where "
-        "`R-worktrees` is the path of `R` with `-worktrees` added, a folder beside `R`.",
+        "`R` and `PATH` are absolute paths, and `START` is a full 40-character commit.",
+        "`PATH` is `R-worktrees/<clientRequestId>`, where `R-worktrees` is the path of `R` with "
+        "`-worktrees` added, a folder beside `R`.",
         "`BRANCH` is a new name that holds no private identifier.",
         "`START` is the start commit, which for a Reviewer is the review head",
         "When the command fails, the child stops and reports the exact error: it never reuses a "
         "branch or a folder.",
-        "The instructions also name plan decision 21",
+        "The child works only in `PATH`.",
+        'The instructions also quote Shawn\'s words of 2026-12-25 ("override. go with git checkout '
+        'route") and name plan decision 21',
+        "They say that this command is the one exception to the brief's rule that the child never "
+        "modifies the owner's checkout.",
+        "The child changes nothing in the folder it starts in, and a Git command that names no "
+        "folder acts there.",
         "every Git command names `PATH` (`git -C PATH ...`) or runs inside it",
-        "the instruction files and memory of the starting folder are not the child's",
+        "the instruction files and memory of the starting folder are not the child's, and that the "
+        "child saves no memory note",
         "this command is the only change the child makes to the Git data of `R`: it makes no "
         "other worktree, branch or clone",
         "`READ_FIRST` therefore names the managed repository's `AGENTS.md` in `PATH`",
         "`dispatch-confirmed` records `PATH` as the worktree.",
         "The child makes it only after it starts, so step 5 checks the response alone.",
-        "check that `R`'s HEAD, index and working tree are unchanged and that its Git data "
-        "gained exactly the one new worktree and branch",
-        "T3 never removes these worktrees.",
-        "`git -C R worktree remove PATH` and `git -C R branch -D BRANCH` for each one whose work "
-        "the merge holds",
+        "Before each dispatch of such a child, save the output of `git -C R worktree list "
+        "--porcelain`, `git -C R for-each-ref --format='%(refname) %(objectname)' refs/heads` and "
+        "`git -C R status --porcelain` in a file beside the Task log.",
+        "With the result (step 7), check the worktree, its branch and start commit, and take the "
+        "three again.",
+        "The only difference allowed is this child's own worktree and branch. Name any other "
+        "difference in the `reconciliation` and go on",
+        "Check that the thread's own checkout is unchanged.",
+        "No removal of these worktrees by T3 has been seen: check `git -C R worktree list` before "
+        "removing.",
+        "`git -C R worktree remove PATH` and `git -C R branch -D BRANCH` for each child whose "
+        "branch head is the pull request's reviewed final head or an ancestor of it "
+        "(`git -C R merge-base --is-ancestor BRANCH FINAL_HEAD`)",
+        "A squash merge leaves those commits out of `main`, so the test is against the final head, "
+        "not `main`.",
         "It never adds `--force` to `worktree remove`: when Git refuses, it keeps that worktree "
         "and names it in its report.",
+        "T3 resumes a child that stopped on a usage limit once the limit resets: it runs the same "
+        'child thread again, with the prompt "Continue where you left off."',
+        "A refused child that makes its own worktree would then make it, or go on writing in the "
+        "one it made, beside the next child.",
+        "So cancel it before the next dispatch, as step 2 of the quota-refusal steps (see "
+        "Escalation) says.",
         "A quota refusal can come before the child's first command, and then the child made no "
         "worktree and no branch.",
-        "check that the refused child's `PATH` and `BRANCH` do not exist",
+        "After the cancel, and before the next child takes the same `BRANCH`, check that the "
+        "refused child's `PATH` and `BRANCH` do not exist, and say so in the `reconciliation` "
+        "that clears the refused dispatch.",
         "When the refused child did make them, keep them: the next child takes a new `BRANCH`",
+        "and its brief may name the old branch for reading only.",
         "It then removes `R-worktrees` when it is empty.",
-        "It keeps every other worktree and names it in its report. A Task that ends without a "
-        "merge keeps all its worktrees, and the coordinator names them in its report.",
+        "It keeps every other worktree and branch, for example one whose commits no later round "
+        "carried forward, and names it in its report. A Task that ends without a merge keeps all "
+        "its worktrees, and the coordinator names them in its report.",
     ),
     "Escalation": (
         "A Worker stops after two failed repairs",
@@ -218,6 +269,10 @@ CLAUSES = {
         "`--from-stage` must be the stage the epoch has reached; the command derives the next "
         "stage, and there is no stage 4.",
         *REFUSAL_STEPS,
+        "Cancel the refused child with `task_cancel`: T3 resumes a child that stopped on a usage "
+        "limit once the limit resets, and does not resume a cancelled one.",
+        "When T3 does not accept the cancel, stop and tell the manager.",
+        "Say in it what T3 answered to the cancel.",
     ),
     "Reviews and the final head": (
         "The review of record never sees the pre-pass findings, and `t3c brief check` refuses a "
@@ -387,9 +442,23 @@ class OfflineSkillDocument(OfflineTestCase):
             "it tells Shawn instead of reconciling a work that another writer owns.",
             "An open item of such a work does not stop the Task, unless that work or the "
             "repository's manager thread holds a file the Task needs: the thread then stops and "
-            "tells Shawn.",
-            "The lead assignment's reason quotes Shawn's approval of the Task, and rapid-ship work "
-            "still waits for the pilot.",
+            "tells Shawn. It finds such a file by comparing the `ownedPaths` of every other open "
+            "work with the Task's.",
+            "The lead assignment's reason names the Task's work and quotes Shawn's approval of the "
+            "Task, and rapid-ship work still waits for the pilot.",
+            "The lead reports to the thread that started the Task, and that thread tells Shawn.",
+            "T3 has run every lead and child in the starting thread's project (F9), so they use "
+            "shared isolation, and each child's harness can load the starting checkout's "
+            "instruction files and memory index on its own provider.",
+            "The brief quotes Shawn's decision and says that this command is the one exception to "
+            "its rule that the child never modifies the owner's checkout.",
+            "No removal of these worktrees by T3 has been seen. The coordinator removes them after "
+            "the merge: a child whose branch head is the pull request's reviewed final head or an "
+            "ancestor of it, and keeps and names every other.",
+            "A thread bound elsewhere does this only for its own Task, as [a Task from a thread "
+            "bound elsewhere](#a-task-from-a-thread-bound-elsewhere) sets out.",
+            "T3 ran every delegated child in its thread's own project (F9), so a thread bound to "
+            "another repository had no written way to start a Task here.",
             "In a Task from a thread bound elsewhere it is the HEAD of the managed repository's root "
             "checkout, which stands in for the dispatching checkout.",
             "a child that makes its own worktree starts it at the start commit.",
@@ -400,17 +469,35 @@ class OfflineSkillDocument(OfflineTestCase):
             "42 made the worktree of a repository other than the one their thread's project holds",
             "Every one of the 1,909 delegated children in T3's records ran in the same T3 project as "
             "the thread that started it.",
+            "A child that stopped on a usage limit may be resumed by T3 once the limit resets (F10), "
+            "and would then go on beside the next child: the coordinator cancels a refused child "
+            "before it dispatches the next one.",
+            "T3 resumes a child that stopped on a usage limit once the limit resets (F10), so the "
+            "dispatcher cancels the refused child before it dispatches the next target.",
+            "**F10, T3 resumes a child that stopped on a usage limit.**",
+            "34 were resumed: 29 of 40 agy, 5 of 7 Claude, none of 4 Codex and none of 18 OpenCode "
+            "children.",
+            "A child that its parent cancelled with `task_cancel` was not resumed: three that were "
+            "cancelled 13 to 21 seconds after their refusal, before their reset, never ran again, "
+            "and T3's record of each holds `autoResume: false`.",
         ):
-            self.assertIn(clause, design)
+            with self.subTest(design=clause[:70]):
+                self.assertIn(clause, design)
         self.assertNotIn("Any thread may start", design)
         self.assertNotIn("T3 also refuses another project", design)
         for clause in (
             decision,
             "or for a thread bound elsewhere that does the manager's part for one Task (decision 21)",
-            "worktree isolation (shared isolation and a worktree the child makes in a Task from a "
-            "thread bound elsewhere, decision 21)",
+            "worktree isolation (except in a Task from a thread bound elsewhere, where the child "
+            "makes its own worktree: decision 21)",
+            "T3 ran every delegated child in its thread's own project (design F9), so a thread "
+            "bound to another repository had no written way to start a Task here.",
+            "After the merge the coordinator removes a child's worktree and branch when the branch "
+            "head is the pull request's reviewed final head or an ancestor of it, and keeps and "
+            "names every other.",
         ):
-            self.assertIn(clause, plan)
+            with self.subTest(plan=clause[:70]):
+                self.assertIn(clause, plan)
         notice = "a stage-3 cell with no target that can serve (never ordinary usage-limit refusals)"
         for path in ("docs/superpowers/specs/2026-10-27-t3-compose-design.md",
                      "docs/superpowers/plans/2026-10-27-t3-compose-implementation.md"):

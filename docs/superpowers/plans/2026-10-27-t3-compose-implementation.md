@@ -2567,8 +2567,8 @@ Tasks.
     metered-use reporting ([decision 20](#decisions)).
   - Dispatch: read the actual checkout HEAD at every dispatch, even after T3
     fast-forwards it; preflight the three commits; `dispatch-intent` before
-    `delegate_task`; async mode, worktree isolation (shared isolation and a
-    worktree the child makes in a Task from a thread bound elsewhere, decision
+    `delegate_task`; async mode, worktree isolation (except in a Task from a
+    thread bound elsewhere, where the child makes its own worktree: decision
     21), an explicit provider and model, and a stable `clientRequestId` of the
     form `t3c-<work>-<role>-r<round>`, which the task title repeats; then
     `dispatch-confirmed` with the `taskId`. An intent without a `taskId` is
@@ -3403,19 +3403,22 @@ Shawn added these decisions on 2026-10-28:
     `billing: "per-token"`, and a lead lists its GLM uses in its merge
     line. A credit cap on the GLM key, recommended to the owner, is the
     hard guarantee: at the cap the provider answers 402, a quota refusal.
-21. **A Task from a thread bound elsewhere, 2026-12-25.** T3 runs a delegated
-    child only in its thread's own project, so a thread bound to another
-    repository had no written way to start a Task here. Told that T3's own
-    instructions forbid a checkout that a child makes from its task's text,
-    Shawn said: "override. go with git checkout route".
+21. **A Task from a thread bound elsewhere, 2026-12-25.** T3 ran every
+    delegated child in its thread's own project (design F9), so a thread bound
+    to another repository had no written way to start a Task here. Told that
+    T3's own instructions forbid a checkout that a child makes from its task's
+    text, Shawn said: "override. go with git checkout route".
     Such a thread may start a Task that Shawn approved. It does the manager's
     part for that Task only, and starts the Feature lead with shared
     isolation. Each of the lead's Workers and Reviewers makes its own worktree
-    of the managed repository, with the exact command its brief gives. The
-    design's [manager threads section][d-bases] carries the contract, and the
-    skill holds the steps. A thread bound to the managed repository still uses
-    T3's worktree isolation; the records, routing, review, publication and
-    merge rules do not change.
+    of the managed repository, with the exact command its brief gives. After
+    the merge the coordinator removes a child's worktree and branch when the
+    branch head is the pull request's reviewed final head or an ancestor of it,
+    and keeps and names every other. The design's
+    [manager threads section][d-bases] carries the contract, and the skill
+    holds the steps. A thread bound to the managed repository still uses T3's
+    worktree isolation; the records, routing, review, publication and merge
+    rules do not change.
 
 ### PV-COMPAT Explicit publisher policy interface
 
