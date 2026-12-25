@@ -366,10 +366,17 @@ with these differences. `R` is the managed repository's root checkout.
   after it starts, so step 5 checks the response alone. Check the worktree, its
   branch and start commit, `R` and the thread's own checkout with the result
   (step 7).
+- A quota refusal almost always comes before the child's first command, and
+  then the child made no worktree and no branch. Before the next child takes
+  the same `BRANCH`, check that the refused child's `PATH` and `BRANCH` do not
+  exist, and say so in the `reconciliation` that clears the refused dispatch.
+  When the refused child did make them, keep them: the next child takes a new
+  `BRANCH`, and its brief may name the old branch for reading only.
 - T3 never removes these worktrees. After the merge the coordinator runs
   `git -C R worktree remove PATH` and `git -C R branch -D BRANCH` for each one
-  whose work the merge holds, and for each Reviewer's. It keeps every other one
-  and names it in its report.
+  whose work the merge holds, and for each Reviewer's. It then removes
+  `R-worktrees` when it is empty. It keeps every other worktree and names it
+  in its report.
 
 ## Escalation
 

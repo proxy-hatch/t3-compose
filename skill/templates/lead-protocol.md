@@ -38,7 +38,10 @@ only when the child gave no response. Then act on the cause.
   4. The refused child's commits, if it made any, stay on its branch. The new
      brief may name that branch for read-only reference. A `delegate_task`
      cannot reopen another child's worktree, and work that was not committed
-     is lost to a new worktree.
+     is lost to a new worktree. A child that makes its own worktree and was
+     refused before its first command made no worktree and no branch: check
+     that its folder and branch do not exist, and say so in the
+     `reconciliation`.
 - **Transient error:** a rate limit with a retry time of 5 minutes or less, an
   "at capacity" answer, or a 5xx error. Retry the same target once after the
   stated wait (1 minute when none is stated). If it fails again, treat the

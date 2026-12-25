@@ -153,6 +153,10 @@ CLAUSES = {
         "The child makes it only after it starts, so step 5 checks the response alone.",
         "`git -C R worktree remove PATH` and `git -C R branch -D BRANCH` for each one whose work "
         "the merge holds",
+        "A quota refusal almost always comes before the child's first command, and then the child "
+        "made no worktree and no branch.",
+        "check that the refused child's `PATH` and `BRANCH` do not exist",
+        "It then removes `R-worktrees` when it is empty.",
     ),
     "Escalation": (
         "A Worker stops after two failed repairs",

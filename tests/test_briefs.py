@@ -778,6 +778,7 @@ class OfflineBriefs(OfflineTestCase):
             "Start at the round's previous start commit, or at the latest completed result's commit.",
             "The refused child's commits, if it made any, stay on its branch.",
             'may name that branch for read-only reference',
+            'A child that makes its own worktree and was refused before its first command made no worktree and no branch: check that its folder and branch do not exist, and say so in the `reconciliation`.',
             'Record no quota refusal: this is not quota evidence. Do record the skipped target and the reason in the task log.',
             'or a driver kind blocked for the role',
             'Record no quota refusal and rotate no account.',
