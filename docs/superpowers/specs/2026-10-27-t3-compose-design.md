@@ -603,10 +603,12 @@ It does the manager's part for that Task only: it reads the repository's open
 works first, starts the Feature lead, creates the work and records the lead
 assignment, under the same writer identities. It reads the other works and
 appends events only to this Task's work, and it tells Shawn instead of
-reconciling a work that another writer owns. The lead assignment's reason quotes
-Shawn's approval of the Task, and rapid-ship work still waits for the pilot. The
-routing config and policy, the interfaces Tasks share and every other Task stay
-with the repository's manager thread.
+reconciling a work that another writer owns. An open item of such a work does
+not stop the Task, unless that work or the repository's manager thread holds a
+file the Task needs: the thread then stops and tells Shawn. The lead
+assignment's reason quotes Shawn's approval of the Task, and rapid-ship work
+still waits for the pilot. The routing config and policy, the interfaces Tasks
+share and every other Task stay with the repository's manager thread.
 
 T3 runs the lead and the lead's children in the starting thread's project, so
 they use shared isolation. The lead edits no project files. Each Worker and

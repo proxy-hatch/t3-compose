@@ -16,7 +16,9 @@ vertical: it moves work to the next stage. A failover never changes the stage.
    options with your brief, and check that a new worktree on a new branch
    exists. Cancel a child that landed wrong within seconds, and verify that the
    owner's checkout is clean. A child that makes its own worktree has none yet:
-   check that worktree, its branch and its start commit with the result.
+   check that worktree, its branch and its start commit with the result, and
+   check that the Git data of the managed repository's root checkout gained
+   only that worktree and branch.
 
 ## When a child fails
 Classify the failure by the child's own response. Use the tool's error label

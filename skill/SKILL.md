@@ -114,7 +114,9 @@ At the start of every session, and after any restart or clear:
    `t3c work reconcile --repo REPO`.
 3. For each open item, read the facts from T3 (`task_status`, the thread list)
    and from Git (branches, worktrees, commits). Record the outcome as a
-   `reconciliation` event. Start nothing new until every item is reconciled.
+   `reconciliation` event. Start nothing new until every item is reconciled. A
+   thread bound elsewhere reconciles only its own Task's items: see the end of
+   this section.
 4. Rebuild decisions from the records, not from memory.
 
 What L7 showed (2026-11-01):
@@ -146,8 +148,9 @@ that Task only:
 
 1. Run steps 2 to 4 above to read, not to write: read every other work, append
    events only to this Task's work, and tell Shawn instead of reconciling a
-   work that another writer owns. When an open work, or the repository's
-   manager thread, holds a file this Task needs, stop and tell Shawn.
+   work that another writer owns. An open item of such a work does not stop
+   this Task, except when that work, or the repository's manager thread, holds
+   a file this Task needs: then stop and tell Shawn.
 2. Start the Feature lead with `delegate_task`, `isolation: "shared"` and its
    launch message. A lead edits no project files, so it needs no worktree. The
    launch message tells the lead that the checkout it starts in belongs to
