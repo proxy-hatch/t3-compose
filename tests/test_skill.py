@@ -44,7 +44,8 @@ CLAUSES = {
         "another Task's pull request.",
         "Never read, print or pass a secret in argv.",
         "A Keychain prompt gets Allow, never Always Allow.",
-        "the removal of a worktree and branch that a child made for itself (see Dispatch)",
+        "after the merge, the coordinator's removal of the worktrees and branches that children "
+        "made for themselves, only as Dispatch sets out",
     ),
     "Roles": (
         "A Feature lead runs one Task", "It never reports readiness or progress to the manager.",
@@ -52,14 +53,30 @@ CLAUSES = {
         "It does not report ordinary usage-limit refusals, agy's included: it records them with "
         "`t3c quota record` and takes the cell's next target.",
         "With no lead in a managed repository, the manager owns the Task's coordination",
+        "A thread bound to another repository may start one approved Task in its place (see "
+        "Start and restart).",
     ),
     "Start and restart": (
         "Confirm which repository the thread's T3 project holds.",
-        "Any thread may start a Task that Shawn approved for a managed repository, even when its "
-        "own T3 project holds another one.",
+        "A thread that Shawn directs may start a Task that he approved for a managed repository, "
+        "even when its own T3 project holds another one.",
+        "Hard rule 6 still holds: rapid-ship work waits for the pilot.",
+        "Run steps 2 to 4 above to read, not to write: read every other work, append events only "
+        "to this Task's work, and tell Shawn instead of reconciling a work that another writer "
+        "owns.",
         "When an open work, or the repository's manager thread, holds a file this Task needs, stop "
         "and tell Shawn.",
+        'Start the Feature lead with `delegate_task`, `isolation: "shared"` and its launch '
+        "message.",
+        "The launch message tells the lead that the checkout it starts in belongs to another "
+        "repository: it changes nothing there, names the managed repository's root checkout in "
+        "every Git command (`git -C`) and uses absolute paths.",
+        "Without Feature leads in that repository, coordinate the Task yourself.",
+        "With a lead, record the `lead-assignment` with the lead's thread, and put Shawn's "
+        "approval of the Task in its reason: his words and where he gave them.",
         "The launch message tells the lead to wait until `t3c work show` returns it.",
+        "The routing config and policy, the interfaces Tasks share and every other Task stay with "
+        "the repository's manager thread.",
         "Start nothing new until every item is reconciled.",
         "`/clear`, sent with `t3_thread_send`, clears a Claude session's conversation and keeps "
         "the thread",
@@ -145,18 +162,37 @@ CLAUSES = {
         "The digest they print is the intent's `briefDigest`.",
         "Cancel a child that landed wrong within seconds with `task_cancel`.",
         "In a thread bound elsewhere the child makes its own worktree",
+        "For the records, `R` stands in for the dispatching checkout",
         "`git -C R worktree add -b BRANCH PATH START`",
         'The call and the `dispatch-intent` both use `isolation: "shared"`.',
+        "`R`, `PATH` and `START` are absolute. `PATH` is `R-worktrees/<clientRequestId>`, where "
+        "`R-worktrees` is the path of `R` with `-worktrees` added, a folder beside `R`.",
+        "`BRANCH` is a new name that holds no private identifier.",
         "`START` is the start commit, which for a Reviewer is the review head",
         "When the command fails, the child stops and reports the exact error: it never reuses a "
         "branch or a folder.",
+        "The instructions also name plan decision 21",
+        "every Git command names `PATH` (`git -C PATH ...`) or runs inside it",
+        "the instruction files and memory of the starting folder are not the child's",
+        "this command is the only change the child makes to the Git data of `R`: it makes no "
+        "other worktree, branch or clone",
+        "`READ_FIRST` therefore names the managed repository's `AGENTS.md` in `PATH`",
+        "`dispatch-confirmed` records `PATH` as the worktree.",
         "The child makes it only after it starts, so step 5 checks the response alone.",
+        "check that `R`'s HEAD, index and working tree are unchanged and that its Git data "
+        "gained exactly the one new worktree and branch",
+        "T3 never removes these worktrees.",
         "`git -C R worktree remove PATH` and `git -C R branch -D BRANCH` for each one whose work "
         "the merge holds",
-        "A quota refusal almost always comes before the child's first command, and then the child "
-        "made no worktree and no branch.",
+        "It never adds `--force` to `worktree remove`: when Git refuses, it keeps that worktree "
+        "and names it in its report.",
+        "A quota refusal can come before the child's first command, and then the child made no "
+        "worktree and no branch.",
         "check that the refused child's `PATH` and `BRANCH` do not exist",
+        "When the refused child did make them, keep them: the next child takes a new `BRANCH`",
         "It then removes `R-worktrees` when it is empty.",
+        "It keeps every other worktree and names it in its report. A Task that ends without a "
+        "merge keeps all its worktrees, and the coordinator names them in its report.",
     ),
     "Escalation": (
         "A Worker stops after two failed repairs",
@@ -340,6 +376,36 @@ class OfflineSkillDocument(OfflineTestCase):
         self.assertIn("clear the refused dispatch with a stopped-and-preserved reconciliation", plan)
         self.assertNotIn("continuing at the refused child's last commit", plan)
         self.assertIn("captured once per thread and at most 24 hours old", plan)
+        design = text("docs/superpowers/specs/2026-10-27-t3-compose-design.md")
+        decision = 'Shawn said: "override. go with git checkout route". Such a thread may start a Task'
+        for clause in (
+            "A thread that Shawn directs may start a Task that he approved for a managed repository, "
+            "even when its own T3 project holds another one (plan decision 21).",
+            "it reads the repository's open works first",
+            "it tells Shawn instead of reconciling a work that another writer owns.",
+            "The lead assignment's reason quotes Shawn's approval of the Task, and rapid-ship work "
+            "still waits for the pilot.",
+            "In a Task from a thread bound elsewhere it is the HEAD of the managed repository's root "
+            "checkout, which stands in for the dispatching checkout.",
+            "a child that makes its own worktree starts it at the start commit.",
+            "F9 supersedes that claim for a child's own new worktree",
+            decision,
+            "44 delegated children with full access ran `git worktree add` themselves, 41 with one "
+            "command and three with two or three different ones.",
+            "42 made the worktree of a repository other than the one their thread's project holds",
+            "Every one of the 1,909 delegated children in T3's records ran in the same T3 project as "
+            "the thread that started it.",
+        ):
+            self.assertIn(clause, design)
+        self.assertNotIn("Any thread may start", design)
+        self.assertNotIn("T3 also refuses another project", design)
+        for clause in (
+            decision,
+            "or for a thread bound elsewhere that does the manager's part for one Task (decision 21)",
+            "worktree isolation (shared isolation and a worktree the child makes in a Task from a "
+            "thread bound elsewhere, decision 21)",
+        ):
+            self.assertIn(clause, plan)
         notice = "a stage-3 cell with no target that can serve (never ordinary usage-limit refusals)"
         for path in ("docs/superpowers/specs/2026-10-27-t3-compose-design.md",
                      "docs/superpowers/plans/2026-10-27-t3-compose-implementation.md"):

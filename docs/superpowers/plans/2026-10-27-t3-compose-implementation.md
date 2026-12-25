@@ -332,7 +332,8 @@ identity. Labeled synthetic runs use `synthetic/<name>`.
   sequence number, even when writers append different kinds. Commits are full
   40-character SHAs.
 - A writer is `manager@<identity>` for the manager thread bound to that
-  repository, or `lead:<WORK-ID>@<identity>` for a Feature lead.
+  repository, or for a thread bound elsewhere that does the manager's part for
+  one Task (decision 21), or `lead:<WORK-ID>@<identity>` for a Feature lead.
 - An unresolved value is `{"unknown": "<what is unresolved>"}`, never an
   omitted field.
 - The global index is the set of work directories under an identity. There is
@@ -2566,9 +2567,10 @@ Tasks.
     metered-use reporting ([decision 20](#decisions)).
   - Dispatch: read the actual checkout HEAD at every dispatch, even after T3
     fast-forwards it; preflight the three commits; `dispatch-intent` before
-    `delegate_task`; async mode, worktree isolation, an explicit provider and
-    model, and a stable `clientRequestId` of the form
-    `t3c-<work>-<role>-r<round>`, which the task title repeats; then
+    `delegate_task`; async mode, worktree isolation (shared isolation and a
+    worktree the child makes in a Task from a thread bound elsewhere, decision
+    21), an explicit provider and model, and a stable `clientRequestId` of the
+    form `t3c-<work>-<role>-r<round>`, which the task title repeats; then
     `dispatch-confirmed` with the `taskId`. An intent without a `taskId` is
     resolved from T3 first, through its thread list or a search for the title.
     The manager reissues the same call, with the same `clientRequestId` and
@@ -3405,7 +3407,7 @@ Shawn added these decisions on 2026-10-28:
     child only in its thread's own project, so a thread bound to another
     repository had no written way to start a Task here. Told that T3's own
     instructions forbid a checkout that a child makes from its task's text,
-    Shawn said: "override. go with git checkout route"
+    Shawn said: "override. go with git checkout route".
     Such a thread may start a Task that Shawn approved. It does the manager's
     part for that Task only, and starts the Feature lead with shared
     isolation. Each of the lead's Workers and Reviewers makes its own worktree

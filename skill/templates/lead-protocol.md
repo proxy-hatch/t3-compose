@@ -30,7 +30,10 @@ only when the child gave no response. Then act on the cause.
   2. Clear the refused dispatch: append a `reconciliation` record for it with
      the outcome `stopped-and-preserved`. A refused child has no recordable
      result, and the store needs the dispatch cleared before the next Worker
-     intent. Do the same for a refused Reviewer.
+     intent. Do the same for a refused Reviewer. A child that makes its own
+     worktree and was refused before its first command made no worktree and no
+     branch: check first that its folder and branch do not exist, and say so
+     in the `reconciliation`.
   3. Take the next target of the same cell, with the same brief and a new
      `clientRequestId`. Start at the round's previous start commit, or at the
      latest completed result's commit. Append the new `dispatch-intent`
@@ -38,10 +41,9 @@ only when the child gave no response. Then act on the cause.
   4. The refused child's commits, if it made any, stay on its branch. The new
      brief may name that branch for read-only reference. A `delegate_task`
      cannot reopen another child's worktree, and work that was not committed
-     is lost to a new worktree. A child that makes its own worktree and was
-     refused before its first command made no worktree and no branch: check
-     that its folder and branch do not exist, and say so in the
-     `reconciliation`.
+     is lost to a new worktree. When a child that makes its own worktree did
+     make it before the refusal, keep the worktree and branch: the next child
+     takes a new branch name.
 - **Transient error:** a rate limit with a retry time of 5 minutes or less, an
   "at capacity" answer, or a 5xx error. Retry the same target once after the
   stated wait (1 minute when none is stated). If it fails again, treat the

@@ -41,8 +41,9 @@ this skill and a spec disagree, the spec wins; report the gap.
    state the routing policy assigns to it, notes of Shawn's dated decisions, a
    plain `git fetch`, a push of a reviewed commit, `git pull --ff-only` on a
    clean `main` after a merge only when T3 has not already fast-forwarded it,
-   the removal of a worktree and branch that a child made for itself (see
-   Dispatch), and what Shawn explicitly asks for.
+   after the merge, the coordinator's removal of the worktrees and branches
+   that children made for themselves, only as Dispatch sets out, and what
+   Shawn explicitly asks for.
 2. Workers commit on their branch only. Workers and Reviewers never push, open,
    edit or merge pull requests, never post to GitHub and never run `gh`. Tests
    never start an agent harness (`claude`, `codex`, `agy` or `pi`).
@@ -72,9 +73,11 @@ this skill and a spec disagree, the spec wins; report the gap.
 
 - The Engineering manager owns priorities across Tasks, the interfaces Tasks
   share, the routing config and policy, and starting Tasks and their leads (it
-  records each `lead-assignment`). At a Task's start it sets the expected
-  integration tests and machine prerequisites. After a merge it reads the
-  checkout's HEAD, checks `main` and the machine, and starts dependent Tasks.
+  records each `lead-assignment`). A thread bound to another repository may
+  start one approved Task in its place (see Start and restart). At a Task's
+  start it sets the expected integration tests and machine prerequisites. After
+  a merge it reads the checkout's HEAD, checks `main` and the machine, and
+  starts dependent Tasks.
   It adds no pre-merge approval and does not repeat a lead's final-head review.
   Verified, PR-ready, merged and delivery-ready stay distinct states.
 - A Feature lead runs one Task: briefs, dispatches, verification, records, the
@@ -134,19 +137,28 @@ What L7 showed (2026-11-01):
 
 ### A Task from a thread bound elsewhere
 
-Any thread may start a Task that Shawn approved for a managed repository, even
-when its own T3 project holds another one. T3's instructions forbid a checkout
-that a child makes from its task's text. Shawn overrode that for this case on
-2026-12-25 (plan decision 21). The thread does the manager's part for that Task
-only:
+A thread that Shawn directs may start a Task that he approved for a managed
+repository, even when its own T3 project holds another one. T3's instructions
+forbid a checkout that a child makes from its task's text. Shawn overrode that
+for this case on 2026-12-25 (plan decision 21). Hard rule 6 still holds:
+rapid-ship work waits for the pilot. The thread does the manager's part for
+that Task only:
 
-1. Run steps 2 to 4 above. When an open work, or the repository's manager
-   thread, holds a file this Task needs, stop and tell Shawn.
+1. Run steps 2 to 4 above to read, not to write: read every other work, append
+   events only to this Task's work, and tell Shawn instead of reconciling a
+   work that another writer owns. When an open work, or the repository's
+   manager thread, holds a file this Task needs, stop and tell Shawn.
 2. Start the Feature lead with `delegate_task`, `isolation: "shared"` and its
-   launch message. A lead edits no project files, so it needs no worktree.
-   Without Feature leads in that repository, coordinate the Task yourself.
-3. Create the work and record the `lead-assignment` with the lead's thread. The
-   launch message tells the lead to wait until `t3c work show` returns it.
+   launch message. A lead edits no project files, so it needs no worktree. The
+   launch message tells the lead that the checkout it starts in belongs to
+   another repository: it changes nothing there, names the managed
+   repository's root checkout in every Git command (`git -C`) and uses
+   absolute paths. Without Feature leads in that repository, coordinate the
+   Task yourself.
+3. Create the work. With a lead, record the `lead-assignment` with the lead's
+   thread, and put Shawn's approval of the Task in its reason: his words and
+   where he gave them. The launch message tells the lead to wait until
+   `t3c work show` returns it.
 4. After the merge, check `main` and the machine as the manager does.
 
 The Workers and Reviewers make their own worktrees (see Dispatch). The routing
@@ -346,37 +358,48 @@ T3 cannot create a worktree outside the thread's own project, so a child of a
 thread bound elsewhere makes its own (plan decision 21). The steps above hold,
 with these differences. `R` is the managed repository's root checkout.
 
-- `R` is the dispatching checkout: its HEAD is the provisioned commit, and
-  `--checkout` names it. The call and the `dispatch-intent` both use
-  `isolation: "shared"`. The child starts in the thread's own checkout and
-  changes nothing there.
+- For the records, `R` stands in for the dispatching checkout: its HEAD is the
+  provisioned commit, and `--checkout` names it. The call and the
+  `dispatch-intent` both use `isolation: "shared"`. T3 starts the child in the
+  thread's own checkout, which belongs to another repository.
 - The brief's `INLINE_INSTRUCTIONS`, for every harness, begin with the exact
   command that the child runs first, once:
-  `git -C R worktree add -b BRANCH PATH START`. `PATH` is
-  `R-worktrees/<clientRequestId>`, `BRANCH` is new, and `START` is the start
-  commit, which for a Reviewer is the review head. The child works only in
-  `PATH`. When the command fails, the child stops and reports the exact error:
-  it never reuses a branch or a folder. The instructions also name plan
-  decision 21, so that the child does not stop at T3's rule against such a
-  checkout.
+  `git -C R worktree add -b BRANCH PATH START`. `R`, `PATH` and `START` are
+  absolute. `PATH` is `R-worktrees/<clientRequestId>`, where `R-worktrees` is
+  the path of `R` with `-worktrees` added, a folder beside `R`. `BRANCH` is a
+  new name that holds no private identifier. `START` is the start commit, which
+  for a Reviewer is the review head. The child works only in `PATH`. When the
+  command fails, the child stops and reports the exact error: it never reuses a
+  branch or a folder. The instructions also name plan decision 21, so that the
+  child does not stop at T3's rule against such a checkout.
+- The child changes nothing in the folder it starts in, and a Git command that
+  names no folder acts there. The instructions therefore say that every Git
+  command names `PATH` (`git -C PATH ...`) or runs inside it; that the
+  instruction files and memory of the starting folder are not the child's; and
+  that this command is the only change the child makes to the Git data of `R`:
+  it makes no other worktree, branch or clone.
 - A harness loads the instruction files of the folder it starts in, and here
   those belong to another repository. `READ_FIRST` therefore names the managed
   repository's `AGENTS.md` in `PATH`, and the brief says that its rules apply.
 - `dispatch-confirmed` records `PATH` as the worktree. The child makes it only
-  after it starts, so step 5 checks the response alone. Check the worktree, its
-  branch and start commit, `R` and the thread's own checkout with the result
-  (step 7).
-- A quota refusal almost always comes before the child's first command, and
-  then the child made no worktree and no branch. Before the next child takes
-  the same `BRANCH`, check that the refused child's `PATH` and `BRANCH` do not
-  exist, and say so in the `reconciliation` that clears the refused dispatch.
-  When the refused child did make them, keep them: the next child takes a new
-  `BRANCH`, and its brief may name the old branch for reading only.
+  after it starts, so step 5 checks the response alone. With the result
+  (step 7), check the worktree, its branch and start commit; check that `R`'s
+  HEAD, index and working tree are unchanged and that its Git data gained
+  exactly the one new worktree and branch; and check that the thread's own
+  checkout is unchanged.
+- A quota refusal can come before the child's first command, and then the child
+  made no worktree and no branch. Before the next child takes the same
+  `BRANCH`, check that the refused child's `PATH` and `BRANCH` do not exist, and
+  say so in the `reconciliation` that clears the refused dispatch. When the
+  refused child did make them, keep them: the next child takes a new `BRANCH`,
+  and its brief may name the old branch for reading only.
 - T3 never removes these worktrees. After the merge the coordinator runs
   `git -C R worktree remove PATH` and `git -C R branch -D BRANCH` for each one
-  whose work the merge holds, and for each Reviewer's. It then removes
-  `R-worktrees` when it is empty. It keeps every other worktree and names it
-  in its report.
+  whose work the merge holds, and for each Reviewer's. It never adds `--force`
+  to `worktree remove`: when Git refuses, it keeps that worktree and names it
+  in its report. It then removes `R-worktrees` when it is empty. It keeps every
+  other worktree and names it in its report. A Task that ends without a merge
+  keeps all its worktrees, and the coordinator names them in its report.
 
 ## Escalation
 

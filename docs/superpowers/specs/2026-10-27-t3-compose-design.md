@@ -574,7 +574,9 @@ Each Worker brief therefore names three commits:
 
 - The provisioned commit: the checkout HEAD of the thread that dispatches the
   Worker, where T3 starts the Worker's worktree. That thread is the manager's, or
-  a feature lead's for the lead's own children.
+  a feature lead's for the lead's own children. In a Task from a thread bound
+  elsewhere it is the HEAD of the managed repository's root checkout, which
+  stands in for the dispatching checkout.
 - The start commit: a new Task's base, or the previous head for a Corrections or
   continuation round.
 - The Task's review base. It does not change between rounds.
@@ -595,13 +597,16 @@ Task from a thread bound elsewhere.
 
 ### A Task from a thread bound elsewhere
 
-Any thread may start a Task that Shawn approved for a managed repository, even
-when its own T3 project holds another one (plan decision 21). It does the
-manager's part for that Task only: it reconciles the repository's open works
-first, starts the Feature lead, creates the work and records the lead
-assignment, under the same writer identities. The routing config and policy, the
-interfaces Tasks share and every other Task stay with the repository's manager
-thread.
+A thread that Shawn directs may start a Task that he approved for a managed
+repository, even when its own T3 project holds another one (plan decision 21).
+It does the manager's part for that Task only: it reads the repository's open
+works first, starts the Feature lead, creates the work and records the lead
+assignment, under the same writer identities. It reads the other works and
+appends events only to this Task's work, and it tells Shawn instead of
+reconciling a work that another writer owns. The lead assignment's reason quotes
+Shawn's approval of the Task, and rapid-ship work still waits for the pilot. The
+routing config and policy, the interfaces Tasks share and every other Task stay
+with the repository's manager thread.
 
 T3 runs the lead and the lead's children in the starting thread's project, so
 they use shared isolation. The lead edits no project files. Each Worker and
@@ -638,8 +643,10 @@ whose work the merge does not hold.
    worktree isolation for new writers, except in
    [a Task from a thread bound elsewhere](#a-task-from-a-thread-bound-elsewhere).
    Confirm first that the start commit exists
-   and that the dispatching thread's checkout HEAD is still the provisioned
-   commit. T3 starts the worktree at that HEAD and copies no uncommitted changes.
+   and that the dispatching checkout's HEAD is still the provisioned
+   commit. T3 starts the worktree that it creates at that HEAD and copies no
+   uncommitted changes; a child that makes its own worktree starts it at the
+   start commit.
    Before any edit, the Worker checks HEAD as
    [Manager threads and bases](#manager-threads-and-bases) describes.
 5. On completion, the responsible coordinator (the assigned Feature lead, or the
@@ -914,7 +921,10 @@ only; new work starts in a new worktree. No automatic reset, stash, cleanup or r
 This exception is not yet verified. The old Claude manager saw the Edit tool
 refuse paths under rapid-ship's `.worktrees/` from a Session rooted in another
 folder; that is a claim from the previous T3 manager's handoff, not re-run. At
-pilot start, test the exception before any recovery brief relies on it.
+pilot start, test the exception before any recovery brief relies on it. F9
+supersedes that claim for a child's own new worktree: 18 Claude children changed
+files in worktrees they made themselves. The takeover exception, in an existing
+worktree, stays untested.
 
 ## Pilot and validation
 
@@ -1454,7 +1464,7 @@ numbers match the plan's Decisions section.
   T3 runs a delegated child only in its thread's own project, so a thread bound
   to another repository had no written way to start a Task here. Told that T3's
   own instructions forbid a checkout that a child makes from its task's text,
-  Shawn said: "override. go with git checkout route"
+  Shawn said: "override. go with git checkout route".
   Such a thread may start a Task that Shawn approved, and its Workers and
   Reviewers make their own worktrees, as
   [its own rule](#a-task-from-a-thread-bound-elsewhere) sets out. It replaces
@@ -1537,14 +1547,18 @@ The build manager observed F8 the same day. F9 was read from T3's own records on
   - Changes: [Sources of truth and local records](#sources-of-truth-and-local-records)
     and [Checks and publication](#checks-and-publication).
 - **F9, a child can make its own worktree of another repository.** Between
-  2026-12-13 and 2026-12-25, 44 delegated children with full access each made a
-  worktree of a repository other than their thread's project, with one
-  `git worktree add`. 33 completed, 30 of them after changing files there with
-  their harness's own file tools: 18 Claude, 10 agy and 2 OpenCode children. The
-  other 11 hit a usage limit or were stopped. T3 also refuses another project as
-  the target of a local `delegate_task`.
-  - Status: read from T3's records on 2026-12-25; recorded in `.local/`. It
-    contradicts the statement in the brief templates and in
+  2026-12-13 and 2026-12-25, 44 delegated children with full access ran
+  `git worktree add` themselves, 41 with one command and three with two or
+  three different ones. 42 made the worktree of a repository other than the one
+  their thread's project holds; the other two made theirs in a folder that the
+  count could not tie to a repository. 33 of the 44 completed, 30 of them after
+  changing files there with their harness's own file tools: 18 Claude, 10 agy
+  and 2 OpenCode children. The other 11 hit a usage limit or were stopped. Every
+  one of the 1,909 delegated children in T3's records ran in the same T3
+  project as the thread that started it.
+  - Status: read from T3's records on 2026-12-25 and counted again that day with
+    a stricter script; recorded in `.local/`. It contradicts the statement in
+    the brief templates and in
     [docs/cli/briefs.md](../../cli/briefs.md) that agy's file tool cannot read
     outside its worktree. That statement stays until a Task checks and corrects
     it, and an agy brief still carries every rule inline.
