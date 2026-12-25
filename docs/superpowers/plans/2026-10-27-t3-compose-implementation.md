@@ -2596,9 +2596,11 @@ Tasks.
     head; a non-critical Task keeps the lead's own review
     ([decision 20](#decisions)).
   - The lead protocol from [decision 20](#decisions): on a quota refusal,
-    record it, clear the refused dispatch with a stopped-and-preserved
-    reconciliation, and dispatch the same cell's next target with the same
-    brief and a new `clientRequestId`, starting at the round's previous start
+    record it, cancel the refused child with `task_cancel` (T3 has resumed
+    refused children; design F10), clear the refused dispatch with a
+    stopped-and-preserved reconciliation, and dispatch the same cell's next
+    target with the same brief and a new `clientRequestId`, starting at the
+    round's previous start
     commit or the latest completed result's commit (the refused child's
     commits stay on its branch); on an `<ESCALATION_REQUEST>`, dispatch the
     next stage's primary with the original brief plus the block plus a start
@@ -3418,7 +3420,9 @@ Shawn added these decisions on 2026-10-28:
     [manager threads section][d-bases] carries the contract, and the skill
     holds the steps. A thread bound to the managed repository still uses T3's
     worktree isolation; the records, routing, review, publication and merge
-    rules do not change.
+    rules do not change, with one exception that applies to every Task: a
+    dispatcher cancels a refused child before it dispatches the next one
+    (design F10).
 
 ### PV-COMPAT Explicit publisher policy interface
 

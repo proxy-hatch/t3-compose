@@ -70,9 +70,11 @@ CLAUSES = {
         "A thread whose checkout holds private files tells Shawn that before it starts the Task.",
         'In such a Task, "the manager" of this skill is the thread that started it, and it tells '
         "Shawn what the lead reports.",
+        "The thread does the manager's part for that Task only:",
         "Run steps 2 to 4 above to read, not to write: read every other work, append events only "
-        "to this Task's work (the work whose ID the `lead-assignment` reason names), and tell "
-        "Shawn instead of reconciling a work that another writer owns.",
+        "to this Task's work (the work of the Task you started: its ID is in the "
+        "`lead-assignment` reason, and you keep it in your own log), and tell Shawn instead of "
+        "reconciling a work that another writer owns.",
         "An open item of such a work does not stop this Task, except when that work, or the "
         "repository's manager thread, holds a file this Task needs: compare the `ownedPaths` in "
         "the `work.json` of every other open work with this Task's owned paths, and read "
@@ -83,9 +85,9 @@ CLAUSES = {
         "The launch message tells the lead that the checkout it starts in belongs to another "
         "repository: it changes nothing there, names the managed repository's root checkout in "
         "every Git command (`git -C`), uses absolute paths, and runs each `t3c` publication "
-        "command and the SUITE in one command that starts with `cd` to a worktree of the managed "
-        "repository at the final head (`t3c publish pr` has no repository-path option), because "
-        "the shell can return to the starting folder after each command.",
+        "command and the SUITE in one command that starts with `cd` to the final Worker's "
+        "worktree, whose HEAD is the final head (`t3c publish pr` has no repository-path "
+        "option), because the shell can return to the starting folder after each command.",
         "It also tells the lead that it removes its children's worktrees and branches after its "
         "own merge, as Dispatch sets out.",
         "Without Feature leads in that repository, coordinate the Task yourself.",
@@ -186,6 +188,7 @@ CLAUSES = {
         "In a thread bound elsewhere the child makes its own worktree",
         "As T3 ran every delegated child in its thread's own project (design F9), a child of a "
         "thread bound elsewhere makes its own worktree (plan decision 21).",
+        "The steps above hold, with these differences.",
         "`R` is the managed repository's root checkout.",
         "For the records, `R` stands in for the dispatching checkout",
         "`git -C R worktree add -b BRANCH PATH START`",
@@ -212,16 +215,22 @@ CLAUSES = {
         "`READ_FIRST` therefore names the managed repository's `AGENTS.md` in `PATH`",
         "`dispatch-confirmed` records `PATH` as the worktree.",
         "The child makes it only after it starts, so step 5 checks the response alone.",
-        "Before each dispatch of such a child, save the output of `git -C R worktree list "
-        "--porcelain`, `git -C R for-each-ref --format='%(refname) %(objectname)' refs/heads` and "
-        "`git -C R status --porcelain` in a file beside the Task log.",
-        "With the result (step 7), check the worktree, its branch and start commit, and take the "
-        "three again.",
-        "The only difference allowed is this child's own worktree and branch. Name any other "
-        "difference in the `reconciliation` and go on",
-        "Check that the thread's own checkout is unchanged.",
+        "Before each dispatch of such a child, save in a file beside the Task log the output of "
+        "`git -C R worktree list --porcelain`, `git -C R for-each-ref --format='%(refname) "
+        "%(objectname)' refs/heads` and `git -C R status --porcelain`, and the HEAD and the "
+        "status of the thread's own checkout (`git rev-parse HEAD` and `git status --porcelain` "
+        "there).",
+        "With the result (step 7), check the worktree, its branch and start commit, and take "
+        "them all again.",
+        "The only difference allowed in `R` is this child's own worktree and branch. Name any "
+        "other difference in `R` in the `reconciliation` and go on",
+        "T3 and other Tasks also add worktrees and move `main`, and `R` may hold untracked "
+        "files.",
+        "The thread's own checkout must not differ.",
         "No removal of these worktrees by T3 has been seen: check `git -C R worktree list` before "
         "removing.",
+        "After the merge the coordinator (the lead, or the thread that started the Task when it "
+        "has no lead) runs",
         "`git -C R worktree remove PATH` and `git -C R branch -D BRANCH` for each child whose "
         "branch head is the pull request's reviewed final head or an ancestor of it "
         "(`git -C R merge-base --is-ancestor BRANCH FINAL_HEAD`)",
@@ -229,8 +238,8 @@ CLAUSES = {
         "not `main`.",
         "It never adds `--force` to `worktree remove`: when Git refuses, it keeps that worktree "
         "and names it in its report.",
-        "T3 resumes a child that stopped on a usage limit once the limit resets: it runs the same "
-        'child thread again, with the prompt "Continue where you left off."',
+        "T3 has resumed a child that stopped on a usage limit once the limit reset: it ran the "
+        'same child thread again, with the prompt "Continue where you left off."',
         "A refused child that makes its own worktree would then make it, or go on writing in the "
         "one it made, beside the next child.",
         "So cancel it before the next dispatch, as step 2 of the quota-refusal steps (see "
@@ -269,9 +278,11 @@ CLAUSES = {
         "`--from-stage` must be the stage the epoch has reached; the command derives the next "
         "stage, and there is no stage 4.",
         *REFUSAL_STEPS,
-        "Cancel the refused child with `task_cancel`: T3 resumes a child that stopped on a usage "
-        "limit once the limit resets, and does not resume a cancelled one.",
-        "When T3 does not accept the cancel, stop and tell the manager.",
+        "Cancel the refused child with `task_cancel`: T3 has resumed children that stopped on a "
+        "usage limit once the limit reset (agy and Claude children; design F10), and it has not "
+        "resumed a cancelled one.",
+        "When T3 refuses to cancel a child that still runs, stop and tell the manager. When its "
+        "answer shows that the child no longer runs, go on.",
         "Say in it what T3 answered to the cancel.",
     ),
     "Reviews and the final head": (
@@ -438,12 +449,16 @@ class OfflineSkillDocument(OfflineTestCase):
         for clause in (
             "A thread that Shawn directs may start a Task that he approved for a managed repository, "
             "even when its own T3 project holds another one (plan decision 21).",
+            "It does the manager's part for that Task only: it reads the repository's open works "
+            "first, starts the Feature lead, creates the work and records the lead assignment, "
+            "under the same writer identities.",
             "it reads the repository's open works first",
             "it tells Shawn instead of reconciling a work that another writer owns.",
             "An open item of such a work does not stop the Task, unless that work or the "
             "repository's manager thread holds a file the Task needs: the thread then stops and "
             "tells Shawn. It finds such a file by comparing the `ownedPaths` of every other open "
-            "work with the Task's.",
+            "work with the Task's, and by reading `git status --porcelain` of the root checkout "
+            "for changes under the Task's owned paths.",
             "The lead assignment's reason names the Task's work and quotes Shawn's approval of the "
             "Task, and rapid-ship work still waits for the pilot.",
             "The lead reports to the thread that started the Task, and that thread tells Shawn.",
@@ -452,9 +467,34 @@ class OfflineSkillDocument(OfflineTestCase):
             "instruction files and memory index on its own provider.",
             "The brief quotes Shawn's decision and says that this command is the one exception to "
             "its rule that the child never modifies the owner's checkout.",
-            "No removal of these worktrees by T3 has been seen. The coordinator removes them after "
-            "the merge: a child whose branch head is the pull request's reviewed final head or an "
-            "ancestor of it, and keeps and names every other.",
+            "No removal of these worktrees by T3 has been seen. After the merge the coordinator "
+            "removes the worktree and branch of each child whose branch head is the pull request's "
+            "reviewed final head or an ancestor of it, and keeps and names every other.",
+            "Each Worker and Reviewer makes its own worktree of the managed repository, once, with "
+            "the exact command its brief gives: a new branch and a new folder at its start "
+            "commit, which for a Reviewer is the review head.",
+            "The child works only there, and stops when the command fails.",
+            "In the records the dispatching checkout and the provisioned commit are those of the "
+            "managed repository's root checkout.",
+            "Shared isolation starts a child in the dispatching thread's checkout (F1). Use it "
+            "only for the takeover exception under [Taking over existing Claude work]"
+            "(#taking-over-existing-claude-work) and for a Task from a thread bound elsewhere.",
+            "A thread bound to another repository therefore cannot provision such children (F1); a "
+            "Task that it starts follows [its own rule](#a-task-from-a-thread-bound-elsewhere).",
+            "Use T3-managed worktree isolation for new writers, except in [a Task from a thread "
+            "bound elsewhere](#a-task-from-a-thread-bound-elsewhere).",
+            "After a merge in a Task from a thread bound elsewhere, the coordinator's removal of "
+            "the worktrees and branches that children made for themselves, only as [that "
+            "section](#a-task-from-a-thread-bound-elsewhere) sets out.",
+            "It replaces \"a thread bound to another repository cannot provision such children\" "
+            "as a reason not to start, and the takeover exception as the only use of shared "
+            "isolation.",
+            "It keeps one manager thread for each managed repository, a new worktree and branch "
+            "for every Worker and Reviewer, the three commits and the move rule, and the rules "
+            "for records, routing, reviews, publication and merging, with one exception that "
+            "applies to every Task: a dispatcher cancels a refused child before it dispatches the "
+            "next one (F10). A thread bound to the managed repository still uses T3's worktree "
+            "isolation.",
             "A thread bound elsewhere does this only for its own Task, as [a Task from a thread "
             "bound elsewhere](#a-task-from-a-thread-bound-elsewhere) sets out.",
             "T3 ran every delegated child in its thread's own project (F9), so a thread bound to "
@@ -462,7 +502,8 @@ class OfflineSkillDocument(OfflineTestCase):
             "In a Task from a thread bound elsewhere it is the HEAD of the managed repository's root "
             "checkout, which stands in for the dispatching checkout.",
             "a child that makes its own worktree starts it at the start commit.",
-            "F9 supersedes that claim for a child's own new worktree",
+            "F9 does not repeat that test: it shows only that 18 Claude children changed files, "
+            "with their harness's own file tools, in worktrees they made themselves.",
             decision,
             "44 delegated children with full access ran `git worktree add` themselves, 41 with one "
             "command and three with two or three different ones.",
@@ -472,14 +513,17 @@ class OfflineSkillDocument(OfflineTestCase):
             "A child that stopped on a usage limit may be resumed by T3 once the limit resets (F10), "
             "and would then go on beside the next child: the coordinator cancels a refused child "
             "before it dispatches the next one.",
-            "T3 resumes a child that stopped on a usage limit once the limit resets (F10), so the "
-            "dispatcher cancels the refused child before it dispatches the next target.",
+            "A dispatcher cancels the refused child before it dispatches the next target: T3 has "
+            "resumed children that stopped on a usage limit once the limit reset (F10), and a "
+            "resumed child would go on beside its replacement.",
             "**F10, T3 resumes a child that stopped on a usage limit.**",
             "34 were resumed: 29 of 40 agy, 5 of 7 Claude, none of 4 Codex and none of 18 OpenCode "
             "children.",
+            "When a child stopped with a message about a usage limit, a quota or a rate limit, T3 "
+            "ran the same child thread again",
             "A child that its parent cancelled with `task_cancel` was not resumed: three that were "
             "cancelled 13 to 21 seconds after their refusal, before their reset, never ran again, "
-            "and T3's record of each holds `autoResume: false`.",
+            "and each one's record holds `autoResume: false` and names a cancel command.",
         ):
             with self.subTest(design=clause[:70]):
                 self.assertIn(clause, design)
@@ -495,6 +539,15 @@ class OfflineSkillDocument(OfflineTestCase):
             "After the merge the coordinator removes a child's worktree and branch when the branch "
             "head is the pull request's reviewed final head or an ancestor of it, and keeps and "
             "names every other.",
+            "It does the manager's part for that Task only, and starts the Feature lead with shared "
+            "isolation.",
+            "A thread bound to the managed repository still uses T3's worktree isolation; the "
+            "records, routing, review, publication and merge rules do not change, with one "
+            "exception that applies to every Task: a dispatcher cancels a refused child before it "
+            "dispatches the next one (design F10).",
+            "record it, cancel the refused child with `task_cancel` (T3 has resumed refused "
+            "children; design F10), clear the refused dispatch with a stopped-and-preserved "
+            "reconciliation",
         ):
             with self.subTest(plan=clause[:70]):
                 self.assertIn(clause, plan)

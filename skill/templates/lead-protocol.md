@@ -15,15 +15,18 @@ vertical: it moves work to the next stage. A failover never changes the stage.
 4. After each dispatch, compare the response's provider instance, model and
    options with your brief, and check that a new worktree on a new branch
    exists. Cancel a child that landed wrong within seconds, and verify that the
-   owner's checkout is clean. A child that makes its own worktree has none yet:
-   check that worktree, its branch and its start commit with the result. Before
-   each such dispatch, save the output of `git -C R worktree list --porcelain`,
-   `git -C R for-each-ref --format='%(refname) %(objectname)' refs/heads` and
-   `git -C R status --porcelain` in a file beside {{LEAD_LOG}}, where R is the
-   managed repository's root checkout; with the result, take the three again.
-   The only difference allowed is that child's own worktree and branch. Name any
-   other difference in the `reconciliation` and go on. Check that the thread's
-   own checkout is unchanged.
+   owner's checkout is clean. A child that makes its own worktree has none yet,
+   and the owner's checkout may hold untracked files: for such a child, check
+   its worktree, its branch and its start commit with the result, and let the
+   baseline below replace the check that the owner's checkout is clean. Before
+   each such dispatch, save in a file beside {{LEAD_LOG}} the output of `git -C
+   R worktree list --porcelain`, `git -C R for-each-ref --format='%(refname)
+   %(objectname)' refs/heads` and `git -C R status --porcelain`, where R is the
+   managed repository's root checkout, and the HEAD and the status of your own
+   starting checkout (`git rev-parse HEAD` and `git status --porcelain` there);
+   with the result, take them all again. The only difference allowed in R is
+   that child's own worktree and branch. Name any other difference in the
+   `reconciliation` and go on. Your own checkout must not differ.
 
 ## When a child fails
 Classify the failure by the child's own response. Use the tool's error label
@@ -34,10 +37,11 @@ only when the child gave no response. Then act on the cause.
      --observed-at T [--reset-at T] --evidence TEXT`. K is `usage-limit`,
      `quota-exhausted`, `credits` or `rate-limit`. For a pool, I is the
      account.
-  2. Cancel the refused child with `task_cancel`. T3 resumes a child that
-     stopped on a usage limit once the limit resets, and does not resume a
-     cancelled one. When T3 does not accept the cancel, stop and tell the
-     manager. Then clear the refused dispatch: append a `reconciliation` record
+  2. Cancel the refused child with `task_cancel`. T3 has resumed some children
+     that stopped on a usage limit once the limit reset, and it has not resumed
+     a cancelled one. When T3 refuses to cancel a child that still runs, stop
+     and tell the manager. When its answer shows that the child no longer runs,
+     go on. Then clear the refused dispatch: append a `reconciliation` record
      for it with the outcome `stopped-and-preserved`, and say in it what T3
      answered to the cancel. A refused child has no recordable result, and the
      store needs the dispatch cleared before the next Worker intent. Do the

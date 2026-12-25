@@ -310,10 +310,7 @@ Reactive failover: always dispatch the primary; never estimate or pre-check
 quota. Classify a failed child by its own response. A quota refusal — a usage
 limit, an exhausted quota, a credits error, or a rate limit whose retry time is
 over 5 minutes or missing — is recorded and the next target is dispatched at
-once. T3 resumes a child that stopped on a usage limit once the limit resets
-(F10), so the dispatcher cancels the refused child before it dispatches the
-next target. A transient error — a rate limit of 5 minutes or less, "at
-capacity", or
+once. A transient error — a rate limit of 5 minutes or less, "at capacity", or
 a 5xx — is retried once on the same target after the stated wait, 1 minute when
 none is stated, and never recorded as quota. An environment block makes the
 target unavailable for this dispatch; it is not quota. A failure inside the
@@ -321,7 +318,10 @@ work is not a failover; it follows the escalation protocol. Refusal memory
 lasts 30 minutes, keyed by provider instance and model, or by pool account and
 model; every dispatcher skips a remembered key until 30 minutes after the
 refusal was observed. A reported reset time is recorded but never used for
-skipping, because it can be wrong.
+skipping, because it can be wrong. A dispatcher cancels the refused child before
+it dispatches the next target: T3 has resumed children that stopped on a usage
+limit once the limit reset (F10), and a resumed child would go on beside its
+replacement.
 
 The pool walk: start at the active account, go in pool order, wrap around once.
 Skip an account that does not offer the requested model and options, or that
@@ -563,6 +563,9 @@ are:
   T3 has not already fast-forwarded it (plan decision 2, dated 2026-10-27).
 - A push of a reviewed commit for publication, which changes only the remote and
   its remote-tracking refs.
+- After a merge in a Task from a thread bound elsewhere, the coordinator's
+  removal of the worktrees and branches that children made for themselves, only
+  as [that section](#a-task-from-a-thread-bound-elsewhere) sets out.
 - Operations that Shawn explicitly requests.
 
 Neither a fetch nor a push moves HEAD, the index, the working tree, a stash or a
@@ -609,12 +612,13 @@ appends events only to this Task's work, and it tells Shawn instead of
 reconciling a work that another writer owns. An open item of such a work does
 not stop the Task, unless that work or the repository's manager thread holds a
 file the Task needs: the thread then stops and tells Shawn. It finds such a file
-by comparing the `ownedPaths` of every other open work with the Task's. The lead
-assignment's reason names the Task's work and quotes Shawn's approval of the
-Task, and rapid-ship work still waits for the pilot. The lead reports to the
-thread that started the Task, and that thread tells Shawn. The routing config
-and policy, the interfaces Tasks share and every other Task stay with the
-repository's manager thread.
+by comparing the `ownedPaths` of every other open work with the Task's, and by
+reading `git status --porcelain` of the root checkout for changes under the
+Task's owned paths. The lead assignment's reason names the Task's work and
+quotes Shawn's approval of the Task, and rapid-ship work still waits for the
+pilot. The lead reports to the thread that started the Task, and that thread
+tells Shawn. The routing config and policy, the interfaces Tasks share and every
+other Task stay with the repository's manager thread.
 
 T3 has run every lead and child in the starting thread's project (F9), so they
 use shared isolation, and each child's harness can load the starting checkout's
@@ -626,12 +630,12 @@ quotes Shawn's decision and says that this command is the one exception to its
 rule that the child never modifies the owner's checkout. The child works only
 there, and stops when the command fails. In the records the dispatching checkout
 and the provisioned commit are those of the managed repository's root checkout.
-No removal of these worktrees by T3 has been seen. The coordinator removes them
-after the merge: a child whose branch head is the pull request's reviewed final
-head or an ancestor of it, and keeps and names every other. A child that stopped
-on a usage limit may be resumed by T3 once the limit resets (F10), and would
-then go on beside the next child: the coordinator cancels a refused child before
-it dispatches the next one.
+No removal of these worktrees by T3 has been seen. After the merge the
+coordinator removes the worktree and branch of each child whose branch head is
+the pull request's reviewed final head or an ancestor of it, and keeps and names
+every other. A child that stopped on a usage limit may be resumed by T3 once the
+limit resets (F10), and would then go on beside the next child: the coordinator
+cancels a refused child before it dispatches the next one.
 
 ## Work cycle
 
@@ -939,10 +943,10 @@ only; new work starts in a new worktree. No automatic reset, stash, cleanup or r
 This exception is not yet verified. The old Claude manager saw the Edit tool
 refuse paths under rapid-ship's `.worktrees/` from a Session rooted in another
 folder; that is a claim from the previous T3 manager's handoff, not re-run. At
-pilot start, test the exception before any recovery brief relies on it. F9
-supersedes that claim for a child's own new worktree: 18 Claude children changed
-files in worktrees they made themselves. The takeover exception, in an existing
-worktree, stays untested.
+pilot start, test the exception before any recovery brief relies on it. F9 does
+not repeat that test: it shows only that 18 Claude children changed files, with
+their harness's own file tools, in worktrees they made themselves. The takeover
+exception, in an existing worktree, stays untested.
 
 ## Pilot and validation
 
@@ -1491,8 +1495,9 @@ numbers match the plan's Decisions section.
   isolation. It keeps one manager thread for each managed repository, a new
   worktree and branch for every Worker and Reviewer, the three commits and the
   move rule, and the rules for records, routing, reviews, publication and
-  merging. A thread bound to the managed repository still uses T3's worktree
-  isolation.
+  merging, with one exception that applies to every Task: a dispatcher cancels a
+  refused child before it dispatches the next one (F10). A thread bound to the
+  managed repository still uses T3's worktree isolation.
 
 ## Findings
 
@@ -1583,18 +1588,18 @@ records on 2026-12-25. The evidence is recorded in `.local/`.
   - Changes: [a Task from a thread bound elsewhere](#a-task-from-a-thread-bound-elsewhere)
     and plan decision 21.
 - **F10, T3 resumes a child that stopped on a usage limit.** When a child
-  stopped with a message about a usage limit or quota, T3 ran the same child
-  thread again, with the prompt "Continue where you left off.", once the limit's
-  reset time had passed. Between 2026-11-01 and 2026-12-25, 42 such runs
-  started. Of the 69 children that stopped with such a message in that period,
-  34 were resumed: 29 of 40 agy, 5 of 7 Claude, none of 4 Codex and none of 18
-  OpenCode children. On 2026-12-25, the first Worker of a Task started under
-  plan decision 21 was refused before its first command. T3 resumed it 90
-  minutes later, when the next Worker already held its branch name, so its
-  first command failed and it stopped. A child that its parent cancelled with
+  stopped with a message about a usage limit, a quota or a rate limit, T3 ran
+  the same child thread again, with the prompt "Continue where you left off.",
+  once the limit's reset time had passed. Between 2026-11-01 and 2026-12-25, 42
+  such runs started. Of the 69 children that stopped with such a message in that
+  period, 34 were resumed: 29 of 40 agy, 5 of 7 Claude, none of 4 Codex and none
+  of 18 OpenCode children. On 2026-12-25, the first Worker of a Task started
+  under plan decision 21 was refused before its first command. T3 resumed it 90
+  minutes later, when the next Worker already held its branch name, so its first
+  command failed and it stopped. A child that its parent cancelled with
   `task_cancel` was not resumed: three that were cancelled 13 to 21 seconds
-  after their refusal, before their reset, never ran again, and T3's record of
-  each holds `autoResume: false`.
+  after their refusal, before their reset, never ran again, and each one's
+  record holds `autoResume: false` and names a cancel command.
   - Status: read from T3's records on 2026-12-25; recorded in `.local/`.
   - Changes: [a Task from a thread bound elsewhere](#a-task-from-a-thread-bound-elsewhere),
     the reactive failover rule and the quota-refusal steps of the skill.
