@@ -6,9 +6,12 @@ Status: design decisions approved by Shawn on 2026-10-27. This revision, made on
 [implementation-plan](#decisions-on-the-implementation-plan) decisions, and the
 [findings](#findings). The revision made on 2026-11-01 records Shawn's model
 routing matrix decision ([decision 20](#decisions-on-the-implementation-plan));
-the public matrix is [docs/routing-matrix.md](../../routing-matrix.md). It
-takes effect when its pull request merges. No
-decisions remain [open](#open-decisions).
+the public matrix is [docs/routing-matrix.md](../../routing-matrix.md). The
+revision made on 2026-12-25 records Shawn's decision on a Task from a thread
+bound to another repository
+([decision 21](#decisions-on-the-implementation-plan)). Each revision takes
+effect when its pull request merges. No decisions remain
+[open](#open-decisions).
 Implementation and live validation are pending.
 
 Terminology: [project glossary](../../../GLOSSARY.md). A Task is one pull request;
@@ -537,9 +540,10 @@ Each managed repository has one manager thread, bound to a checkout of its T3
 project's repository. T3 takes a worktree-isolated child's base from the manager's
 checkout HEAD but creates the worktree in the T3 project's repository, and it
 cannot change a thread's workspace after creation. A thread bound to another
-repository therefore cannot provision such children (F1). The t3-compose build
-manager is bound to the t3-compose root; the pilot runs from a manager thread
-bound to the rapid-ship root (re-home decision 1).
+repository therefore cannot provision such children (F1); a Task that it starts
+follows [its own rule](#a-task-from-a-thread-bound-elsewhere). The t3-compose
+build manager is bound to the t3-compose root; the pilot runs from a manager
+thread bound to the rapid-ship root (re-home decision 1).
 
 A root-bound manager uses the owner's checkout. It never moves that checkout or
 writes to it: no switch, reset, stash, commit or file edit. The exceptions
@@ -584,9 +588,30 @@ Before any edit, the Worker checks HEAD and the tree in its worktree:
 - Anything else, including a branch that already holds commits: the Worker stops
   and reports. A Worker that finds a commit missing does not fetch.
 
-Shared isolation starts a child in the manager's checkout (F1). Use it only for
-the takeover exception under
-[Taking over existing Claude work](#taking-over-existing-claude-work).
+Shared isolation starts a child in the dispatching thread's checkout (F1). Use it
+only for the takeover exception under
+[Taking over existing Claude work](#taking-over-existing-claude-work) and for a
+Task from a thread bound elsewhere.
+
+### A Task from a thread bound elsewhere
+
+Any thread may start a Task that Shawn approved for a managed repository, even
+when its own T3 project holds another one (plan decision 21). It does the
+manager's part for that Task only: it reconciles the repository's open works
+first, starts the Feature lead, creates the work and records the lead
+assignment, under the same writer identities. The routing config and policy, the
+interfaces Tasks share and every other Task stay with the repository's manager
+thread.
+
+T3 runs the lead and the lead's children in the starting thread's project, so
+they use shared isolation. The lead edits no project files. Each Worker and
+Reviewer makes its own worktree of the managed repository (F9), once, with the
+exact command its brief gives: a new branch and a new folder at its start
+commit, which for a Reviewer is the review head. It works only there, and stops
+when the command fails. In the records the dispatching checkout and the
+provisioned commit are those of the managed repository's root checkout. T3 does
+not remove these worktrees; the coordinator does after the merge, and keeps any
+whose work the merge does not hold.
 
 ## Work cycle
 
@@ -610,7 +635,9 @@ the takeover exception under
 3. Record dispatch intent before calling T3. Use a stable `clientRequestId` for
    retries of that same dispatch and retain the returned `taskId`.
 4. Dispatch asynchronously with explicit provider/model selection. Use T3-managed
-   worktree isolation for new writers. Confirm first that the start commit exists
+   worktree isolation for new writers, except in
+   [a Task from a thread bound elsewhere](#a-task-from-a-thread-bound-elsewhere).
+   Confirm first that the start commit exists
    and that the dispatching thread's checkout HEAD is still the provisioned
    commit. T3 starts the worktree at that HEAD and copies no uncommitted changes.
    Before any edit, the Worker checks HEAD as
@@ -882,7 +909,7 @@ For an existing worktree, verify its base, branch, dirty state and absence of a
 live writer before assigning a recovery brief. A recovery child may use shared
 isolation from the manager and an explicitly owned existing worktree path, working
 only there; it must not edit the manager's checkout. This exception is for takeover
-only; new work uses worktree isolation. No automatic reset, stash, cleanup or replay occurs.
+only; new work starts in a new worktree. No automatic reset, stash, cleanup or replay occurs.
 
 This exception is not yet verified. The old Claude manager saw the Edit tool
 refuse paths under rapid-ship's `.worktrees/` from a Session rooted in another
@@ -1423,11 +1450,27 @@ numbers match the plan's Decisions section.
   `billing: "per-token"`, and a lead lists its GLM uses in its merge line. A
   credit cap on the GLM key, recommended to the owner, is the hard guarantee:
   at the cap the provider answers 402, a quota refusal.
+- **Decision 21, 2026-12-25: a Task from a thread bound elsewhere.**
+  T3 runs a delegated child only in its thread's own project, so a thread bound
+  to another repository had no written way to start a Task here. Told that T3's
+  own instructions forbid a checkout that a child makes from its task's text,
+  Shawn said: "override. go with git checkout route"
+  Such a thread may start a Task that Shawn approved, and its Workers and
+  Reviewers make their own worktrees, as
+  [its own rule](#a-task-from-a-thread-bound-elsewhere) sets out. It replaces
+  "a thread bound to another repository cannot provision such children" as a
+  reason not to start, and the takeover exception as the only use of shared
+  isolation. It keeps one manager thread for each managed repository, a new
+  worktree and branch for every Worker and Reviewer, the three commits and the
+  move rule, and the rules for records, routing, reviews, publication and
+  merging. A thread bound to the managed repository still uses T3's worktree
+  isolation.
 
 ## Findings
 
 The T3 manager thread that preceded the re-home gathered F1 to F7 on 2026-10-27.
-The build manager observed F8 the same day. The evidence is recorded in `.local/`.
+The build manager observed F8 the same day. F9 was read from T3's own records on
+2026-12-25. The evidence is recorded in `.local/`.
 
 - **F1, T3 isolation semantics.** `delegate_task` with `isolation: "worktree"`
   takes the base from the parent thread's checkout HEAD (its worktree path, else
@@ -1493,6 +1536,20 @@ The build manager observed F8 the same day. The evidence is recorded in `.local/
     `.local/`.
   - Changes: [Sources of truth and local records](#sources-of-truth-and-local-records)
     and [Checks and publication](#checks-and-publication).
+- **F9, a child can make its own worktree of another repository.** Between
+  2026-12-13 and 2026-12-25, 44 delegated children with full access each made a
+  worktree of a repository other than their thread's project, with one
+  `git worktree add`. 33 completed, 30 of them after changing files there with
+  their harness's own file tools: 18 Claude, 10 agy and 2 OpenCode children. The
+  other 11 hit a usage limit or were stopped. T3 also refuses another project as
+  the target of a local `delegate_task`.
+  - Status: read from T3's records on 2026-12-25; recorded in `.local/`. It
+    contradicts the statement in the brief templates and in
+    [docs/cli/briefs.md](../../cli/briefs.md) that agy's file tool cannot read
+    outside its worktree. That statement stays until a Task checks and corrects
+    it, and an agy brief still carries every rule inline.
+  - Changes: [a Task from a thread bound elsewhere](#a-task-from-a-thread-bound-elsewhere)
+    and plan decision 21.
 
 ## Open decisions
 

@@ -44,6 +44,7 @@ CLAUSES = {
         "another Task's pull request.",
         "Never read, print or pass a secret in argv.",
         "A Keychain prompt gets Allow, never Always Allow.",
+        "the removal of a worktree and branch that a child made for itself (see Dispatch)",
     ),
     "Roles": (
         "A Feature lead runs one Task", "It never reports readiness or progress to the manager.",
@@ -53,7 +54,12 @@ CLAUSES = {
         "With no lead in a managed repository, the manager owns the Task's coordination",
     ),
     "Start and restart": (
-        "Confirm the thread is bound to the repository it coordinates.",
+        "Confirm which repository the thread's T3 project holds.",
+        "Any thread may start a Task that Shawn approved for a managed repository, even when its "
+        "own T3 project holds another one.",
+        "When an open work, or the repository's manager thread, holds a file this Task needs, stop "
+        "and tell Shawn.",
+        "The launch message tells the lead to wait until `t3c work show` returns it.",
         "Start nothing new until every item is reconciled.",
         "`/clear`, sent with `t3_thread_send`, clears a Claude session's conversation and keeps "
         "the thread",
@@ -138,6 +144,15 @@ CLAUSES = {
         "never fetching a missing start commit",
         "The digest they print is the intent's `briefDigest`.",
         "Cancel a child that landed wrong within seconds with `task_cancel`.",
+        "In a thread bound elsewhere the child makes its own worktree",
+        "`git -C R worktree add -b BRANCH PATH START`",
+        'The call and the `dispatch-intent` both use `isolation: "shared"`.',
+        "`START` is the start commit, which for a Reviewer is the review head",
+        "When the command fails, the child stops and reports the exact error: it never reuses a "
+        "branch or a folder.",
+        "The child makes it only after it starts, so step 5 checks the response alone.",
+        "`git -C R worktree remove PATH` and `git -C R branch -D BRANCH` for each one whose work "
+        "the merge holds",
     ),
     "Escalation": (
         "A Worker stops after two failed repairs",

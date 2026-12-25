@@ -4,8 +4,9 @@ Status: proposed on 2026-10-27, revised on 2026-10-28 to record decisions 1–19
 and shared contracts CD-1 to CD-4, with the dated Engineering manager amendments
 below, and revised on 2026-11-01 to record decision 20 (the model routing
 matrix; [docs/routing-matrix.md](../../routing-matrix.md)) and Tasks MX-1,
-MX-2, MX-3a, MX-3b and MX-4, plus the PB-1 and MX-3a splits below. It follows
-the design revision in pull request
+MX-2, MX-3a, MX-3b and MX-4, plus the PB-1 and MX-3a splits below, and revised
+on 2026-12-25 to record decision 21 (a Task from a thread bound elsewhere). It
+follows the design revision in pull request
 #1 at `906fdb0` and the owner decisions recorded below. The revision takes effect
 when its pull request merges. Implementation and live validation remain
 pending.
@@ -3400,6 +3401,19 @@ Shawn added these decisions on 2026-10-28:
     `billing: "per-token"`, and a lead lists its GLM uses in its merge
     line. A credit cap on the GLM key, recommended to the owner, is the
     hard guarantee: at the cap the provider answers 402, a quota refusal.
+21. **A Task from a thread bound elsewhere, 2026-12-25.** T3 runs a delegated
+    child only in its thread's own project, so a thread bound to another
+    repository had no written way to start a Task here. Told that T3's own
+    instructions forbid a checkout that a child makes from its task's text,
+    Shawn said: "override. go with git checkout route"
+    Such a thread may start a Task that Shawn approved. It does the manager's
+    part for that Task only, and starts the Feature lead with shared
+    isolation. Each of the lead's Workers and Reviewers makes its own worktree
+    of the managed repository, with the exact command its brief gives. The
+    design's [manager threads section][d-bases] carries the contract, and the
+    skill holds the steps. A thread bound to the managed repository still uses
+    T3's worktree isolation; the records, routing, review, publication and
+    merge rules do not change.
 
 ### PV-COMPAT Explicit publisher policy interface
 

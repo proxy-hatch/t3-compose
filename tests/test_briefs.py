@@ -769,6 +769,7 @@ class OfflineBriefs(OfflineTestCase):
         for statement in (
             'A failover never changes the stage.',
             'Never estimate or check quota percentages beforehand.',
+            'A child that makes its own worktree has none yet: check that worktree, its branch and its start commit with the result.',
             't3c quota record --instance I --model M --kind K --observed-at T [--reset-at T] --evidence TEXT',
             'append a `reconciliation` record for it with the outcome `stopped-and-preserved`',
             'Do the same for a refused Reviewer.',
